@@ -35,13 +35,12 @@ Task screens (editors, wizards, detail views) need their commit actions to stay 
 ### When to Use
 
 - An editor or create flow whose commit action (`Save`, `Next`, `Done`) would otherwise sit at the end of a long scroll.
-- A detail screen whose main follow-up action (`Edit`) should stay visible without scrolling to the bottom.
 - Any screen hosted in `FloatingGlassScaffold` that has no `AuraBottomIsland` (task screens replace navigation with actions).
 
 ### When NOT to Use & Alternatives
 
 - **Top-level navigation screens:** use `AuraBottomIsland` (navigation) and its split action — never stack both docks.
-- **Single floating shortcut:** use `AuraFab`.
+- **Single floating shortcut** (e.g. `Edit` on a detail screen): use `AuraFab(variant = Glass)` — a full-width dock around one button is heavier than the action deserves.
 - **Destructive confirmation:** use `AuraDialog`; a dock action must not delete without confirmation.
 
 ### Context Rules
@@ -50,6 +49,7 @@ Task screens (editors, wizards, detail views) need their commit actions to stay 
 - **`FAB-DOCK-RULE-002` (Clearance):** Host it in `FloatingGlassScaffold(bottomBar = …, hasBottomIsland = true, bottomIslandHeight = AuraFloatingActionBarDefaults.Height)` so the last content item scrolls clear of the dock. Add `SupportingTextHeight` when `supportingText` is shown.
 - **`FAB-DOCK-RULE-003` (Keyboard):** The dock rides above the IME (`imePadding`). Do not hide it while typing — the commit action is most needed then.
 - **`FAB-DOCK-RULE-004` (Material):** Default `Glass` (standard chrome). Request `LiquidGlass` only when the screen has no other hero surface (`VIS-RULE-002`).
+- **`FAB-DOCK-RULE-005` (Concentric Corners):** Buttons inside the dock take a `20dp` corner radius (`CornerRadius 28dp − InnerPadding 8dp`) so their corners run parallel to the dock's. The dock provides this automatically.
 
 ### Do / Don't
 
@@ -66,7 +66,7 @@ Task screens (editors, wizards, detail views) need their commit actions to stay 
 ```text
  ┌──────────────────────────────────────────────┐  ← GlassSurface, 28.dp corners, max 560.dp
  │        supportingText (bodySmall, optional)   │
- │  [ Ghost / Secondary ]  [      Primary      ] │  ← RowScope content, 8.dp gaps
+ │  [ Ghost / Secondary ]  [      Primary      ] │  ← RowScope content, 8.dp gaps, 20.dp button corners
  └──────────────────────────────────────────────┘
         16.dp side margin · 12.dp bottom margin · above navigation bar / IME
 ```
