@@ -41,6 +41,7 @@ Task screens (editors, wizards, detail views) need their commit actions to stay 
 
 - **Top-level navigation screens:** use `AuraBottomIsland` (navigation) and its split action — never stack both docks.
 - **Single floating shortcut** (e.g. `Edit` on a detail screen): use `AuraFab(variant = Glass)` — a full-width dock around one button is heavier than the action deserves.
+- **Single completing action** (e.g. `Save` on an editor): use `AuraFab(variant = GlassProminent)` — a glass dock wrapping one solid button is a double container and ignores the chrome material (`FAB-RULE-005`). The dock is for two or more actions, or one action that needs `supportingText` inside the surface.
 - **Destructive confirmation:** use `AuraDialog`; a dock action must not delete without confirmation.
 
 ### Context Rules

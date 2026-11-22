@@ -67,9 +67,10 @@ Browse and collection screens need one persistent, thumb-reachable entry point f
 
 ### Context Rules
 
-- **`FAB-RULE-001` (Single Screen Creation Anchor)**: A screen may render **at most one `AuraFab`**, reserved strictly for the primary constructive creation task—never for destructive triggers (`Delete`), secondary navigation, or multi-step form submissions (use `AuraButton`).
+- **`FAB-RULE-001` (Single Screen Creation Anchor)**: A screen may render **at most one `AuraFab`**, reserved strictly for the primary constructive task—creating, editing, or completing the screen's single form—never for destructive triggers (`Delete`), secondary navigation, or multi-step wizards (use `AuraButton`). A form's single completing action (`Save`) on a `FloatingGlassScaffold` screen uses `GlassProminent` instead of an `AuraFloatingActionBar` dock wrapping a solid button (`FAB-RULE-005`).
 - **`FAB-RULE-002` (Extended-on-Rest, Compact-on-Scroll)**: Prefer `text != null` with `expanded = true` when first entering list/ledger screens so new users recognize the creation action at a glance; collapse smoothly to icon-only (`expanded = false`) as vertical scroll offset increases so underlying content stays unobstructed.
 - **`FAB-RULE-003` (Match the Chrome Material)**: A FAB is floating chrome. On screens hosted in `FloatingGlassScaffold` (glass top bar, glass docks or island), use `Glass` so the FAB follows the same `AuraTheme.material` setting (`Solid` / `Glass` / `LiquidGlass`) as the rest of the chrome; a solid brand slab next to glass chrome reads as a different layer. Use `Primary` or `Secondary` on solid `AuraScaffold` screens without glass chrome. `Glass` also fits photography, wallpaper, and launcher canvases.
+- **`FAB-RULE-005` (Prominent Glass for Completion)**: When the floating action completes the screen's task (save, done), use `GlassProminent`: it keeps brand emphasis while sharing the chrome material (solid brand pill on `Solid`, brand-tinted frosted / liquid glass otherwise). Never wrap a solid `Primary` button in a glass dock for a single action—the double container breaks the floating silhouette and ignores the material. Use `Glass` for shortcuts that do not complete the screen (e.g. `Edit` on a detail screen).
 - **`FAB-RULE-004` (Mandatory Collapsed Accessibility Label)**: Whenever `text` is null OR `expanded == false`, callers MUST pass a descriptive `contentDescription` (e.g., `"Create diary entry"`) so screen readers announce the exact creation target even when the visible pill is collapsed.
 
 ### Do / Don't
@@ -80,6 +81,7 @@ Browse and collection screens need one persistent, thumb-reachable entry point f
 | Supply `contentDescription` even when `text` is passed, so collapsing (`expanded = false`) preserves TalkBack clarity. | Rely only on `text` for semantics and leave `contentDescription = null` on collapsible Extended FABs. |
 | Collapse extended FAB labels cleanly (`expanded = false`) when the user scrolls down a dense list. | Keep wide text-heavy Extended FABs blocking cards and bottom metrics while scrolling. |
 | Use `Glass` when the screen's top bar or docks are glass, so all floating chrome shares one material. | Float a solid `Primary` FAB under a glass top bar; the two read as unrelated layers. |
+| Use `GlassProminent` for a form's single `Save` on glass chrome. | Wrap a solid `Primary` button in an `AuraFloatingActionBar` dock for one action. |
 
 ---
 
@@ -132,6 +134,7 @@ sizes:
 2. **`Secondary`** — Soft brand tint (`brand.subtle` / `brand.onSubtle`) with refined shadow for calm surfaces or split-pane secondary creation.
 3. **`Surface`** — Elevated floating neutral pill (`surface.floating` / `content.primary`) + subtle `border.subtle` for monochrome or neutral-first editorial tools.
 4. **`Glass`** — Floating-chrome pill rendered by `GlassSurface`, so it follows `AuraTheme.material` exactly like the top bar and docks: `LiquidGlass` lens, `Glass` frosted blur + grain, or the opaque `Solid` fallback (also used under Reduced Transparency, Battery Saver, or API 26–30). The icon carries the brand accent (`brand.primary`) and the label stays `content.primary`, matching `AuraBottomIsland`'s split action.
+5. **`GlassProminent`** — Brand-tinted floating-chrome pill for the action that completes the screen (iOS `.glassProminent`). On `Glass` / `LiquidGlass` it is a `GlassSurface` tinted `brand.primary` at `0.85` opacity; when the effective material is `Solid` (setting, Reduced Transparency, Battery Saver, API 26–30) it is a solid `brand.primary` pill with `level3` shadow. Icon, label and spinner use `brand.onPrimary`. Disabled drops the tint and reads as plain glass.
 
 ### Sizes (`AuraFabSize`)
 
@@ -168,6 +171,7 @@ All colors, typography, and motion resolve through `AuraTheme`:
 | `Secondary` | `brand.subtle` | `brand.onSubtle` | `border.focus` when focused | `6dp` (`0dp` disabled) | `interaction.disabledContainer` / `content.disabled` |
 | `Surface` | `surface.floating` | `content.primary` | `1dp` `border.subtle` (`2dp` `border.focus` focused) | `8dp` (`0dp` disabled) | `interaction.disabledContainer` / `content.disabled` |
 | `Glass` | `GlassSurface` tint for the effective material (`glass.liquidTint` / `glass.frostedTint` / `surface.floating` Solid fallback) | Icon & spinner `brand.primary`, label `content.primary` | Glass specular rim (`1dp`; Solid fallback `border.default`; `2dp` `border.focus` focused) | `elevation.level2` (none disabled) | Glass surface kept / `content.disabled` |
+| `GlassProminent` | Glass / Liquid: `GlassSurface` tinted `brand.primary` × `0.85`; Solid: opaque `brand.primary` | `brand.onPrimary` | Glass specular rim (`2dp` `border.focus` focused) | Glass: `elevation.level2`; Solid: `elevation.level3` (none disabled) | Untinted glass (Solid: `interaction.disabledContainer`) / `content.disabled` |
 
 ---
 
@@ -216,6 +220,7 @@ enum class AuraFabVariant {
     Secondary,
     Surface,
     Glass,
+    GlassProminent,
 }
 
 enum class AuraFabSize {
@@ -247,7 +252,7 @@ fun AuraFab(
 <!-- API:IOS:BEGIN -->
 ```swift
 public enum AuraFabVariant {
-    case primary, secondary, surface, glass
+    case primary, secondary, surface, glass, glassProminent
 }
 
 public enum AuraFabSize {
@@ -274,7 +279,7 @@ public struct AuraFab<Icon: View>: View {
 
 <!-- API:WEB:BEGIN -->
 ```ts
-export type AuraFabVariant = 'primary' | 'secondary' | 'surface' | 'glass';
+export type AuraFabVariant = 'primary' | 'secondary' | 'surface' | 'glass' | 'glassProminent';
 export type AuraFabSize = 'small' | 'regular' | 'large';
 
 export interface AuraFabProps {
