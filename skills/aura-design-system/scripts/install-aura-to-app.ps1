@@ -14,7 +14,7 @@ param(
 
     [string]$AppModule = "app",
 
-    [string]$AarFileName = "aura-design-system-2.1.0.aar",
+    [string]$AarFileName = "aura-design-system-2.1.1.aar",
 
     [switch]$SkipBuild,
 
