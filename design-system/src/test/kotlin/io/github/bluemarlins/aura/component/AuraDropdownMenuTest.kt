@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import io.github.bluemarlins.aura.foundation.theme.AuraMaterial
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,37 +38,37 @@ class AuraDropdownMenuTest {
     private val menu = IntSize(500, 600)
 
     @Test
-    fun `menu opens below the anchor aligned to its end edge`() {
+    fun `menu opens over the anchor aligned to its top-end corner`() {
         val anchor = IntRect(left = 880, top = 100, right = 980, bottom = 200)
 
-        val offset = dropdownMenuOffset(anchor, window, LayoutDirection.Ltr, menu, gapPx = 10, marginPx = 20)
+        val offset = dropdownMenuOffset(anchor, window, LayoutDirection.Ltr, menu, marginPx = 20)
 
-        assertEquals(IntOffset(480, 210), offset)
+        assertEquals(IntOffset(480, 100), offset)
     }
 
     @Test
     fun `menu stays inside the window margin when the anchor is near the start edge`() {
         val anchor = IntRect(left = 0, top = 100, right = 100, bottom = 200)
 
-        val offset = dropdownMenuOffset(anchor, window, LayoutDirection.Ltr, menu, gapPx = 10, marginPx = 20)
+        val offset = dropdownMenuOffset(anchor, window, LayoutDirection.Ltr, menu, marginPx = 20)
 
         assertEquals(20, offset.x)
     }
 
     @Test
-    fun `menu flips above the anchor when there is no room below`() {
+    fun `menu flips upward over the anchor when there is no room below`() {
         val anchor = IntRect(left = 880, top = 1700, right = 980, bottom = 1800)
 
-        val offset = dropdownMenuOffset(anchor, window, LayoutDirection.Ltr, menu, gapPx = 10, marginPx = 20)
+        val offset = dropdownMenuOffset(anchor, window, LayoutDirection.Ltr, menu, marginPx = 20)
 
-        assertEquals(1700 - 10 - 600, offset.y)
+        assertEquals(1800 - 600, offset.y)
     }
 
     @Test
     fun `menu aligns to the anchor start in right-to-left layouts`() {
         val anchor = IntRect(left = 40, top = 100, right = 140, bottom = 200)
 
-        val offset = dropdownMenuOffset(anchor, window, LayoutDirection.Rtl, menu, gapPx = 10, marginPx = 20)
+        val offset = dropdownMenuOffset(anchor, window, LayoutDirection.Rtl, menu, marginPx = 20)
 
         assertEquals(40, offset.x)
     }
@@ -110,6 +111,54 @@ class AuraDropdownMenuTest {
         composeTestRule.waitForIdle()
 
         assertEquals("wine", picked)
+        assertTrue(!expanded)
+    }
+
+    @Test
+    fun `menu inside FloatingGlassScaffold opens on trigger click, renders in Layer 3 overlay, and dismisses`() {
+        var expanded by mutableStateOf(false)
+        var picked: String? = null
+        composeTestRule.setContent {
+            AuraTheme(material = AuraMaterial.LiquidGlass) {
+                FloatingGlassScaffold(
+                    topBar = {
+                        AuraTopAppBar(
+                            title = "Journal",
+                            actions = {
+                                Box {
+                                    AuraButton(text = "Filter", onClick = { expanded = true })
+                                    AuraDropdownMenu(
+                                        expanded = expanded,
+                                        onDismissRequest = { expanded = false },
+                                        sections = listOf(
+                                            AuraMenuSection(
+                                                title = "Type",
+                                                items = listOf(
+                                                    AuraMenuItem(id = "all", label = "All", selected = true),
+                                                    AuraMenuItem(id = "whiskey", label = "Whiskey"),
+                                                ),
+                                            ),
+                                        ),
+                                        onItemClick = { picked = it.id },
+                                    )
+                                }
+                            },
+                        )
+                    },
+                ) {
+                    Box {}
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("Filter").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Type").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Whiskey").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("whiskey", picked)
         assertTrue(!expanded)
     }
 

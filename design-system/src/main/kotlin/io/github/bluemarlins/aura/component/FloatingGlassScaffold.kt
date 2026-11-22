@@ -3,6 +3,7 @@ package io.github.bluemarlins.aura.component
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -23,11 +24,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -35,9 +42,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.bluemarlins.aura.foundation.layout.AuraHeightClass
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
@@ -126,6 +141,37 @@ fun rememberFloatingScrollProgress(
 
 internal val LocalScaffoldHandlesBottomHide = compositionLocalOf { false }
 
+/**
+ * Layer 3 same-window overlay entry hosted by [FloatingGlassScaffold].
+ *
+ * Rendering anchored menus in the scaffold's own window lets [GlassSurface] sample the live
+ * Layer 0 [GlassBackdropState] directly behind the menu for real Glass blur and LiquidGlass refraction.
+ */
+internal class AuraSpatialOverlayEntry(
+    val id: Any,
+    val onDismissRequest: () -> Unit,
+    val content: @Composable (hostOriginInRoot: Offset, hostSize: IntSize) -> Unit,
+)
+
+internal class AuraSpatialOverlayHost {
+    val entries = mutableStateListOf<AuraSpatialOverlayEntry>()
+
+    fun set(entry: AuraSpatialOverlayEntry) {
+        val index = entries.indexOfFirst { it.id == entry.id }
+        if (index >= 0) {
+            entries[index] = entry
+        } else {
+            entries.add(entry)
+        }
+    }
+
+    fun remove(id: Any) {
+        entries.removeAll { it.id == id }
+    }
+}
+
+internal val LocalAuraOverlayHost = compositionLocalOf<AuraSpatialOverlayHost?> { null }
+
 /** Scroll distance over which the top fading edge reaches full strength. */
 private val TopEdgeFadeRamp = 24.dp
 
@@ -204,9 +250,13 @@ fun FloatingGlassScaffold(
     val colors = AuraTheme.colors
     val density = LocalDensity.current
     val backdropState = rememberGlassBackdropState()
+    val overlayHost = remember { AuraSpatialOverlayHost() }
+    var hostOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    var hostSize by remember { mutableStateOf(IntSize.Zero) }
+    val hasSpatialOverlay = overlayVisible || overlayHost.entries.isNotEmpty()
 
-    LaunchedEffect(overlayVisible, adaptiveBarState) {
-        adaptiveBarState?.updatePinnedFlags(menuOpen = overlayVisible)
+    LaunchedEffect(hasSpatialOverlay, adaptiveBarState) {
+        adaptiveBarState?.updatePinnedFlags(menuOpen = hasSpatialOverlay)
     }
 
     val statusTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -258,10 +308,16 @@ fun FloatingGlassScaffold(
             LocalGlassBackdropState provides backdropState,
             LocalAuraAdaptiveBarState provides adaptiveBarState,
             LocalScaffoldHandlesBottomHide provides (adaptiveBarState != null && !isMinimizeMode),
+            LocalAuraOverlayHost provides overlayHost,
         ) {
             Box(
                 modifier = modifier
                     .fillMaxSize()
+                    .onGloballyPositioned { coords ->
+                        val origin = coords.positionInRoot()
+                        if (hostOriginInRoot != origin) hostOriginInRoot = origin
+                        if (hostSize != coords.size) hostSize = coords.size
+                    }
                     .background(containerColor)
                     .then(
                         if (adaptiveBarState != null) {
@@ -391,6 +447,42 @@ fun FloatingGlassScaffold(
                     )
                 }
                 overlay(backdropState)
+
+                // Layer 3: Same-window anchored spatial overlays (e.g. AuraDropdownMenu)
+                overlayHost.entries.forEach { entry ->
+                    val focusRequester = remember(entry.id) { FocusRequester() }
+                    LaunchedEffect(entry.id) {
+                        runCatching { focusRequester.requestFocus() }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .focusRequester(focusRequester)
+                            .focusable()
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyUp &&
+                                    (event.key == Key.Back || event.key == Key.Escape)
+                                ) {
+                                    entry.onDismissRequest()
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
+                    ) {
+                        val entryDismissInteraction = remember(entry.id) { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable(
+                                    interactionSource = entryDismissInteraction,
+                                    indication = null,
+                                    onClick = entry.onDismissRequest,
+                                ),
+                        )
+                        entry.content(hostOriginInRoot, hostSize)
+                    }
+                }
             }
         }
     }
