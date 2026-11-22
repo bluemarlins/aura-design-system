@@ -27,8 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -122,11 +126,52 @@ fun rememberFloatingScrollProgress(
 
 internal val LocalScaffoldHandlesBottomHide = compositionLocalOf { false }
 
+/** Scroll distance over which the top fading edge reaches full strength. */
+private val TopEdgeFadeRamp = 24.dp
+
+/**
+ * Top fading edge (iOS `ScrollEdgeEffectStyle.soft`): masks the content's alpha so it is invisible
+ * under the status bar and ramps back to full opacity at [fadeHeight]. Being an alpha mask rather than
+ * a colour veil, it reads the same over any background, photo or card in Light and Dark.
+ * [progress] (`0f` = off, `1f` = full) is read in the draw phase, so scrolling only redraws.
+ */
+internal fun Modifier.scrollEdgeFade(
+    fadeHeight: Dp,
+    statusBarHeight: Dp,
+    progress: () -> Float,
+): Modifier = this
+    .graphicsLayer {
+        // DstIn needs its own offscreen buffer; skip the cost while the fade is off.
+        compositingStrategy = if (progress() > 0.001f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
+    .drawWithContent {
+        drawContent()
+        val p = progress().coerceIn(0f, 1f)
+        val fadePx = fadeHeight.toPx().coerceAtMost(size.height)
+        if (p <= 0.001f || fadePx <= 0f) return@drawWithContent
+        val statusFraction = (statusBarHeight.toPx() / fadePx).coerceIn(0f, 1f)
+
+        fun maskAlpha(visible: Float) = Color.Black.copy(alpha = 1f - p * (1f - visible))
+
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to maskAlpha(0f),
+                statusFraction to maskAlpha(0f),
+                (statusFraction + (1f - statusFraction) * 0.55f) to maskAlpha(0.55f),
+                1f to maskAlpha(1f),
+                endY = fadePx,
+            ),
+            size = Size(size.width, fadePx),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+
 /**
  * Spatial 4-Layer Edge-to-Edge Scaffold:
  * - **Layer 0 (Base Canvas):** 100% full-bleed scrollable canvas recorded via [rememberGlassBackdropState]
  *   so floating bars see real scrolled content passing behind them.
- * - **Layer 1 (Edge Scrim):** Progressive protective top and bottom gradient scrims without opaque cutouts.
+ * - **Layer 1 (Edge Protection):** A top fading edge driven by content scroll offset (content dissolves under
+ *   the status bar and top chrome) and a progressive bottom gradient scrim, without opaque cutouts.
  * - **Layer 2 (Floating Chrome):** [topBar] and [bottomBar] floating cleanly above Layer 0/1, with
  *   optional synchronized show/hide via [adaptiveBarState].
  * - **Layer 3 (Transient Overlay):** Full-screen tap-to-dismiss + Morphing [overlay] slot.
@@ -194,12 +239,7 @@ fun FloatingGlassScaffold(
     }
 
     val isMinimizeMode = adaptiveBarState?.minimizeOnScrollDown == true
-    val topHideFraction = if (isMinimizeMode) 0f else (adaptiveBarState?.hideFraction?.coerceIn(0f, 1f) ?: 0f)
-    val topScrimAlphaScale = if (adaptiveBarState != null) {
-        (adaptiveBarState.morphFraction * (1f - topHideFraction)).coerceIn(0f, 1f)
-    } else {
-        1f
-    }
+    val topFadeHeight = statusTopPadding + maxOf(topBarClearance, 64.dp) + 28.dp
     val bottomHideFraction = if (isMinimizeMode) {
         0f
     } else {
@@ -241,12 +281,34 @@ fun FloatingGlassScaffold(
                         .glassBackdropSource(backdropState)
                         .background(containerColor),
                 ) {
-                    content(contentPadding)
+                    // Layer 1 (top): fading edge. Content dissolves into the container colour under the
+                    // status bar and the top chrome instead of sliding beneath them at full strength.
+                    // It is driven by the content's own scroll offset, not by the bar's morph: the bar
+                    // settles back to docked when a short scroll is released (FAB-06), while the content
+                    // stays scrolled under the status bar. The mask sits inside the captured layer so the
+                    // glass copy and the original fade together.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .scrollEdgeFade(
+                                fadeHeight = topFadeHeight,
+                                statusBarHeight = statusTopPadding,
+                                progress = {
+                                    if (adaptiveBarState == null) {
+                                        1f
+                                    } else {
+                                        val rampPx = with(density) { TopEdgeFadeRamp.toPx() }
+                                        (adaptiveBarState.scrollOffsetPx / rampPx).coerceIn(0f, 1f)
+                                    }
+                                },
+                            ),
+                    ) {
+                        content(contentPadding)
+                    }
                 }
 
-                // Layer 1: Progressive Edge Scrims (protects status bar & floating chrome contrast without cutting opaque slabs)
-                // ScrollEdgeEffectStyle.soft veil (0.90 → 0.45 → 0): it must reach past the floating pill row,
-                // otherwise scrolled text stays razor-sharp in the gaps between the pills and collides with them.
+                // Layer 1 (bottom): Progressive Edge Scrim (protects floating chrome contrast without cutting opaque slabs)
+                // ScrollEdgeEffectStyle.soft veil (0 → 0.45 → 0.90) under the bottom island.
                 val edgePeakAlpha = if (colors.isDark) {
                     (AuraTheme.elevation.level3.scrimAlpha * 2.1f).coerceIn(0f, 0.88f)
                 } else {
@@ -257,24 +319,6 @@ fun FloatingGlassScaffold(
                 } else {
                     (AuraTheme.elevation.level1.scrimAlpha * 2.4f).coerceIn(0f, 0.45f)
                 }
-                if (topScrimAlphaScale > 0.01f) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .height(statusTopPadding + maxOf(topBarClearance, 64.dp) + 28.dp)
-                            .graphicsLayer { alpha = topScrimAlphaScale }
-                            .background(
-                                Brush.verticalGradient(
-                                    0f to edgeScrimBase.copy(alpha = edgePeakAlpha),
-                                    0.55f to edgeScrimBase.copy(alpha = edgePeakAlpha * 0.9f),
-                                    0.8f to edgeScrimBase.copy(alpha = edgeMidAlpha),
-                                    1f to Color.Transparent,
-                                ),
-                            ),
-                    )
-                }
-
                 if (hasBottomIsland && (1f - bottomHideFraction) > 0.01f) {
                     val bottomScrimAlpha = ((1f - bottomHideFraction) * (1f - 0.25f * bottomMinimizeFraction)).coerceIn(0f, 1f)
                     Box(
