@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -250,6 +251,9 @@ fun FloatingTopPillBar(
                         scaleX = s
                         scaleY = s
                         alpha = titleReveal.coerceIn(0f, 1f)
+                        // ModulateAlpha fades each draw instead of an offscreen layer clipped to these
+                        // bounds, so the glass shadow outside the pill is not cut into a rectangle.
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                         translationY = (1f - titleReveal) * -10f
                     },
                 glassStyle = glassStyle,
@@ -470,7 +474,10 @@ private fun GroupedRightActionCluster(
                     modifier = Modifier
                         .size(48.dp)
                         .fluidPressScale(moreInteraction)
-                        .graphicsLayer { alpha = moreHandoffAlpha.coerceIn(0f, 1f) }
+                        .graphicsLayer {
+                            alpha = moreHandoffAlpha.coerceIn(0f, 1f)
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        }
                         .semantics { contentDescription = "More options" }
                         .clickable(
                             interactionSource = moreInteraction,
@@ -593,6 +600,7 @@ fun MorphingMorePopover(
                 .height(height)
                 .graphicsLayer {
                     alpha = clampedProgress
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
                 },
             glassStyle = glassStyle,
             shape = RoundedCornerShape(cornerRadius),
@@ -1169,6 +1177,9 @@ private fun AdaptiveFloatingTopAppBar(
                                     scaleX = s
                                     scaleY = s
                                     alpha = floatingTitleReveal.coerceIn(0f, 1f)
+                                    // Without ModulateAlpha a partly faded pill renders into an offscreen
+                                    // layer clipped to its 40dp bounds, cutting the shadow into a rectangle.
+                                    compositingStrategy = CompositingStrategy.ModulateAlpha
                                     translationY = (1f - floatingTitleReveal) * -8f
                                 },
                             material = AuraTheme.material,
