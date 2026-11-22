@@ -29,8 +29,10 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -86,6 +88,7 @@ private val MinFabTouchTargetSize = 48.dp
 private data class AuraFabPalette(
     val containerColor: Color,
     val contentColor: Color,
+    val iconColor: Color,
     val borderColor: Color,
     val elevation: Dp,
 )
@@ -160,6 +163,11 @@ fun AuraFab(
         targetValue = palette.contentColor,
         animationSpec = colorAnimSpec,
         label = "AuraFabContentColor",
+    )
+    val animatedIconColor by animateColorAsState(
+        targetValue = palette.iconColor,
+        animationSpec = colorAnimSpec,
+        label = "AuraFabIconColor",
     )
     val animatedBorderColor by animateColorAsState(
         targetValue = if (isFocused && enabled) colors.border.focus else palette.borderColor,
@@ -239,45 +247,16 @@ fun AuraFab(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier
-                .auraPart(PartSpecId, "root")
-                .defaultMinSize(minWidth = dims.containerHeight)
-                .height(dims.containerHeight)
-                .graphicsLayer {
-                    scaleX = containerScale
-                    scaleY = containerScale
-                }
-                .then(
-                    if (palette.elevation > 0.dp) {
-                        Modifier.shadow(
-                            elevation = palette.elevation,
-                            shape = CircleShape,
-                            clip = false,
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .clip(CircleShape)
-                .background(animatedContainerColor, CircleShape)
-                .background(overlayColor, CircleShape)
-                .then(
-                    if (animatedBorderColor.alpha > 0f) {
-                        Modifier.border(
-                            width = borderWidth,
-                            color = animatedBorderColor,
-                            shape = CircleShape,
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .padding(start = startPadding, end = endPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            CompositionLocalProvider(LocalAuraContentColor provides animatedContentColor) {
+        val rootModifier = Modifier
+            .auraPart(PartSpecId, "root")
+            .defaultMinSize(minWidth = dims.containerHeight)
+            .height(dims.containerHeight)
+            .graphicsLayer {
+                scaleX = containerScale
+                scaleY = containerScale
+            }
+        val rowContent: @Composable RowScope.() -> Unit = {
+            CompositionLocalProvider(LocalAuraContentColor provides animatedIconColor) {
                 AnimatedContent(
                     targetState = loading,
                     transitionSpec = {
@@ -292,7 +271,7 @@ fun AuraFab(
                 ) { isLoadingState ->
                     if (isLoadingState) {
                         AuraFabSpinner(
-                            color = animatedContentColor,
+                            color = animatedIconColor,
                             size = dims.iconSize,
                             strokeWidth = dims.spinnerStrokeWidth,
                             reducedMotion = reducedMotion,
@@ -345,6 +324,63 @@ fun AuraFab(
                 }
             }
         }
+
+        if (variant == AuraFabVariant.Glass) {
+            // Glass FABs are floating chrome: they share GlassSurface with the top bar and docks, so the
+            // Solid / Glass / LiquidGlass setting (and its Reduced Transparency fallback) applies to them too.
+            GlassSurface(
+                modifier = rootModifier,
+                shape = CircleShape,
+                cornerRadiusHint = dims.containerHeight / 2,
+                showShadow = enabled,
+                borderColorOverride = if (isFocused && enabled) colors.border.focus else null,
+                borderWidth = borderWidth,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = dims.containerHeight)
+                        .fillMaxHeight()
+                        .background(overlayColor, CircleShape)
+                        .padding(start = startPadding, end = endPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    content = rowContent,
+                )
+            }
+        } else {
+            Row(
+                modifier = rootModifier
+                    .then(
+                        if (palette.elevation > 0.dp) {
+                            Modifier.shadow(
+                                elevation = palette.elevation,
+                                shape = CircleShape,
+                                clip = false,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clip(CircleShape)
+                    .background(animatedContainerColor, CircleShape)
+                    .background(overlayColor, CircleShape)
+                    .then(
+                        if (animatedBorderColor.alpha > 0f) {
+                            Modifier.border(
+                                width = borderWidth,
+                                color = animatedBorderColor,
+                                shape = CircleShape,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(start = startPadding, end = endPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                content = rowContent,
+            )
+        }
     }
 }
 
@@ -359,6 +395,7 @@ private fun resolveAuraFabPalette(
         return AuraFabPalette(
             containerColor = colors.interaction.disabledContainer,
             contentColor = colors.content.disabled,
+            iconColor = colors.content.disabled,
             borderColor = Color.Transparent,
             elevation = 0.dp,
         )
@@ -368,24 +405,30 @@ private fun resolveAuraFabPalette(
         AuraFabVariant.Primary -> AuraFabPalette(
             containerColor = colors.brand.primary,
             contentColor = colors.brand.onPrimary,
+            iconColor = colors.brand.onPrimary,
             borderColor = Color.Transparent,
             elevation = elevationTokens.level3.elevation,
         )
         AuraFabVariant.Secondary -> AuraFabPalette(
             containerColor = colors.brand.subtle,
             contentColor = colors.brand.onSubtle,
+            iconColor = colors.brand.onSubtle,
             borderColor = Color.Transparent,
             elevation = elevationTokens.level2.elevation,
         )
         AuraFabVariant.Surface -> AuraFabPalette(
             containerColor = colors.surface.floating,
             contentColor = colors.content.primary,
+            iconColor = colors.content.primary,
             borderColor = colors.border.subtle,
             elevation = elevationTokens.level3.elevation,
         )
+        // Container, border and shadow come from GlassSurface; only the content colors apply.
+        // The icon carries the brand accent, like AuraBottomIsland's split action.
         AuraFabVariant.Glass -> AuraFabPalette(
-            containerColor = colors.surface.floating.copy(alpha = 0.80f),
+            containerColor = Color.Transparent,
             contentColor = colors.content.primary,
+            iconColor = colors.brand.primary,
             borderColor = colors.border.subtle,
             elevation = elevationTokens.level2.elevation,
         )
