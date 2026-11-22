@@ -66,6 +66,7 @@ import io.github.bluemarlins.aura.foundation.color.AuraColors
 import io.github.bluemarlins.aura.foundation.elevation.AuraElevation
 import io.github.bluemarlins.aura.foundation.motion.AuraMotionProgressKey
 import io.github.bluemarlins.aura.foundation.motion.AuraMotionScaleKey
+import io.github.bluemarlins.aura.foundation.theme.AuraMaterial
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
 
 private const val PartSpecId = "aura.component.fab"
@@ -75,7 +76,16 @@ enum class AuraFabVariant {
     Secondary,
     Surface,
     Glass,
+
+    /**
+     * Brand-tinted glass for the screen's completing action (iOS `.glassProminent`). Follows the chrome
+     * material: a solid brand pill on `Solid`, brand-tinted frosted or liquid glass otherwise.
+     */
+    GlassProminent,
 }
+
+/** Brand tint opacity of [AuraFabVariant.GlassProminent] over the glass backdrop. */
+private const val ProminentGlassTintAlpha = 0.85f
 
 enum class AuraFabSize {
     Small,
@@ -325,7 +335,11 @@ fun AuraFab(
             }
         }
 
-        if (variant == AuraFabVariant.Glass) {
+        // A prominent FAB on Solid is simply a solid brand pill; GlassSurface's Solid fallback would turn
+        // it into a neutral floating surface and drop the brand emphasis.
+        val isProminentGlass = variant == AuraFabVariant.GlassProminent &&
+            AuraTheme.effectiveMaterial() != AuraMaterial.Solid
+        if (variant == AuraFabVariant.Glass || isProminentGlass) {
             // Glass FABs are floating chrome: they share GlassSurface with the top bar and docks, so the
             // Solid / Glass / LiquidGlass setting (and its Reduced Transparency fallback) applies to them too.
             GlassSurface(
@@ -333,6 +347,12 @@ fun AuraFab(
                 shape = CircleShape,
                 cornerRadiusHint = dims.containerHeight / 2,
                 showShadow = enabled,
+                // Disabled prominent glass drops the brand tint and reads as plain glass.
+                tintColorOverride = if (isProminentGlass && enabled) {
+                    animatedContainerColor.copy(alpha = ProminentGlassTintAlpha)
+                } else {
+                    null
+                },
                 borderColorOverride = if (isFocused && enabled) colors.border.focus else null,
                 borderWidth = borderWidth,
             ) {
@@ -431,6 +451,15 @@ private fun resolveAuraFabPalette(
             iconColor = colors.brand.primary,
             borderColor = colors.border.subtle,
             elevation = elevationTokens.level2.elevation,
+        )
+        // On glass materials containerColor becomes GlassSurface's tint (at ProminentGlassTintAlpha);
+        // on Solid it is the opaque fill, like Primary.
+        AuraFabVariant.GlassProminent -> AuraFabPalette(
+            containerColor = colors.brand.primary,
+            contentColor = colors.brand.onPrimary,
+            iconColor = colors.brand.onPrimary,
+            borderColor = Color.Transparent,
+            elevation = elevationTokens.level3.elevation,
         )
     }
 }
