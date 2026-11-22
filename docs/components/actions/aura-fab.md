@@ -5,7 +5,7 @@ category: "actions"
 status: "ready"
 version: "1.0.0"
 layer: "chrome"
-material_allowed: ["Solid", "Glass"]
+material_allowed: ["Solid", "Glass", "LiquidGlass"]
 motion_track: "Expressive"
 platforms:
   android: "io.github.bluemarlins.aura.component.AuraFab"
@@ -69,7 +69,7 @@ Browse and collection screens need one persistent, thumb-reachable entry point f
 
 - **`FAB-RULE-001` (Single Screen Creation Anchor)**: A screen may render **at most one `AuraFab`**, reserved strictly for the primary constructive creation task—never for destructive triggers (`Delete`), secondary navigation, or multi-step form submissions (use `AuraButton`).
 - **`FAB-RULE-002` (Extended-on-Rest, Compact-on-Scroll)**: Prefer `text != null` with `expanded = true` when first entering list/ledger screens so new users recognize the creation action at a glance; collapse smoothly to icon-only (`expanded = false`) as vertical scroll offset increases so underlying content stays unobstructed.
-- **`FAB-RULE-003` (Surface Materiality Restraint)**: Default to `Primary` or `Secondary` over solid lists and forms. Reserve `Glass` strictly for translucent wallpaper/camera/3D launcher canvases (**Home Launcher**, **Drink Diary** hero cards) where frosted depth preserves legibility without heavy slabs.
+- **`FAB-RULE-003` (Match the Chrome Material)**: A FAB is floating chrome. On screens hosted in `FloatingGlassScaffold` (glass top bar, glass docks or island), use `Glass` so the FAB follows the same `AuraTheme.material` setting (`Solid` / `Glass` / `LiquidGlass`) as the rest of the chrome; a solid brand slab next to glass chrome reads as a different layer. Use `Primary` or `Secondary` on solid `AuraScaffold` screens without glass chrome. `Glass` also fits photography, wallpaper, and launcher canvases.
 - **`FAB-RULE-004` (Mandatory Collapsed Accessibility Label)**: Whenever `text` is null OR `expanded == false`, callers MUST pass a descriptive `contentDescription` (e.g., `"Create diary entry"`) so screen readers announce the exact creation target even when the visible pill is collapsed.
 
 ### Do / Don't
@@ -79,7 +79,7 @@ Browse and collection screens need one persistent, thumb-reachable entry point f
 | Limit screens to a single `AuraFab` mapped to the core constructive creation flow. | Stack two or more FABs vertically or use `AuraFab` for delete/reset actions. |
 | Supply `contentDescription` even when `text` is passed, so collapsing (`expanded = false`) preserves TalkBack clarity. | Rely only on `text` for semantics and leave `contentDescription = null` on collapsible Extended FABs. |
 | Collapse extended FAB labels cleanly (`expanded = false`) when the user scrolls down a dense list. | Keep wide text-heavy Extended FABs blocking cards and bottom metrics while scrolling. |
-| Use `Glass` only above rich imagery, wallpapers, or 3D overlays with sufficient edge border definition. | Place translucent `Glass` FABs over plain monochrome backgrounds where `Primary` or `Surface` reads stronger. |
+| Use `Glass` when the screen's top bar or docks are glass, so all floating chrome shares one material. | Float a solid `Primary` FAB under a glass top bar; the two read as unrelated layers. |
 
 ---
 
@@ -131,7 +131,7 @@ sizes:
 1. **`Primary`** — Solid high-emphasis brand pill (`brand.primary` / `brand.onPrimary`), default for the primary creation CTA.
 2. **`Secondary`** — Soft brand tint (`brand.subtle` / `brand.onSubtle`) with refined shadow for calm surfaces or split-pane secondary creation.
 3. **`Surface`** — Elevated floating neutral pill (`surface.floating` / `content.primary`) + subtle `border.subtle` for monochrome or neutral-first editorial tools.
-4. **`Glass`** — Frosted translucent overlay pill (`surface.floating @ 0.80 alpha` + luminous `border.subtle`) crafted for photography, bottle labels, and launcher canvases.
+4. **`Glass`** — Floating-chrome pill rendered by `GlassSurface`, so it follows `AuraTheme.material` exactly like the top bar and docks: `LiquidGlass` lens, `Glass` frosted blur + grain, or the opaque `Solid` fallback (also used under Reduced Transparency, Battery Saver, or API 26–30). The icon carries the brand accent (`brand.primary`) and the label stays `content.primary`, matching `AuraBottomIsland`'s split action.
 
 ### Sizes (`AuraFabSize`)
 
@@ -167,7 +167,7 @@ All colors, typography, and motion resolve through `AuraTheme`:
 | `Primary` | `brand.primary` | `brand.onPrimary` | `border.focus` when focused | `8dp` (`0dp` disabled) | `interaction.disabledContainer` / `content.disabled` |
 | `Secondary` | `brand.subtle` | `brand.onSubtle` | `border.focus` when focused | `6dp` (`0dp` disabled) | `interaction.disabledContainer` / `content.disabled` |
 | `Surface` | `surface.floating` | `content.primary` | `1dp` `border.subtle` (`2dp` `border.focus` focused) | `8dp` (`0dp` disabled) | `interaction.disabledContainer` / `content.disabled` |
-| `Glass` | `surface.floating` (`0.80f` alpha) | `content.primary` | `1dp` `border.subtle` (`2dp` `border.focus` focused) | `6dp` (`0dp` disabled) | `interaction.disabledContainer` / `content.disabled` |
+| `Glass` | `GlassSurface` tint for the effective material (`glass.liquidTint` / `glass.frostedTint` / `surface.floating` Solid fallback) | Icon & spinner `brand.primary`, label `content.primary` | Glass specular rim (`1dp`; Solid fallback `border.default`; `2dp` `border.focus` focused) | `elevation.level2` (none disabled) | Glass surface kept / `content.disabled` |
 
 ---
 
