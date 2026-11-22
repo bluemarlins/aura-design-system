@@ -69,7 +69,7 @@ Floating top pills and bottom islands only look like glass when real content pas
 ```text
 root (Box: containerColor, nestedScroll(adaptiveBarState))
  ├── Layer 0  canvas       content(contentPadding) recorded by glassBackdropSource
- ├── Layer 1  edgeScrims   top + bottom gradient scrims (elevation.level1 / level3 scrimAlpha)
+ ├── Layer 1  edgeProtection  top fading edge (alpha mask on the canvas) + bottom gradient scrim
  ├── Layer 2  chrome       topBar(backdropState) · bottomBar(backdropState) · snackbarHost
  └── Layer 3  overlay      tap-to-dismiss scrim (overlayVisible) · overlay(backdropState)
 ```
@@ -77,7 +77,7 @@ root (Box: containerColor, nestedScroll(adaptiveBarState))
 | Part ID | Responsibility | Required |
 |---|---|---|
 | `canvas` | Full-bleed content, recorded as the glass backdrop | Yes |
-| `edgeScrims` | Contrast protection behind chrome; top scrim fades with morph/hide, bottom scrim with hide | Auto |
+| `edgeProtection` | Top: fading edge that dissolves content under the status bar and top chrome, driven by the content scroll offset (`0 → 1` over the first `24dp`; always on without `adaptiveBarState`). Bottom: gradient scrim that fades with `hideFraction` | Auto |
 | `topBar` / `bottomBar` | Floating chrome slots receiving `GlassBackdropState` | No |
 | `snackbarHost` | Bottom-aligned, offset above the visible island and nav bar | No |
 | `overlay` | Popover / menu layer above a dismiss scrim | No |
@@ -106,8 +106,9 @@ Passive container: no pointer states of its own. Layer visibility resolves as `o
 |---|---|
 | `root` background | `AuraTheme.colors.background.primary` (`containerColor`) |
 | Inherited content color / text style | `AuraTheme.colors.content.primary`, `AuraTheme.typography.bodyMedium` via `ProvideAuraContentColorTextStyle` |
-| `edgeScrims` base | `lerp(background.primary, interaction.scrim, 0.22)` |
-| `edgeScrims` alpha ladder | `AuraTheme.elevation.level3.scrimAlpha` → `level1.scrimAlpha` → transparent |
+| Top fading edge | Alpha mask (`BlendMode.DstIn`) over `statusBars + max(topBarClearance, 64dp) + 28dp`: `0` under the status bar → `0.55` at mid-ramp → `1`. Applied inside the recorded layer, so the glass copy fades with the content |
+| Bottom scrim base | `lerp(background.primary, interaction.scrim, 0.22)` |
+| Bottom scrim alpha ladder | transparent → `level1.scrimAlpha` → `AuraTheme.elevation.level3.scrimAlpha` |
 | `overlay` dismiss scrim | `interaction.scrim` × `elevation.level1.scrimAlpha` |
 | Compact clearance switch | `AuraTheme.window.heightClass` |
 
@@ -115,7 +116,7 @@ Passive container: no pointer states of its own. Layer visibility resolves as `o
 
 ## 6. Interaction Motion Contract
 
-- **Passive container (`motion_track: "none"`):** The scaffold owns no timeline. Bottom chrome translation and scrim alpha follow `AuraAdaptiveBarState.hideFraction` / `morphFraction`, which are animated by the state with `AuraTheme.motion` tokens (see [aura-adaptive-bar-state.md](../navigation/aura-adaptive-bar-state.md)).
+- **Passive container (`motion_track: "none"`):** The scaffold owns no timeline. Bottom chrome translation and bottom scrim alpha follow `AuraAdaptiveBarState.hideFraction`; the top fading edge follows `scrollOffsetPx`, never `morphFraction`: the bar settles back to docked after a short released scroll (`FAB-06`) while the content is still under the status bar, which are animated by the state with `AuraTheme.motion` tokens (see [aura-adaptive-bar-state.md](../navigation/aura-adaptive-bar-state.md)).
 - **Reduced Motion:** Inherited from `AuraAdaptiveBarState` (snaps instead of animating).
 
 ---
@@ -135,7 +136,7 @@ Passive container: no pointer states of its own. Layer visibility resolves as `o
 ## 8. Accessibility & Guardrails
 
 - Focus and TalkBack order follow draw order: content, then top chrome, bottom chrome, snackbar, overlay.
-- Edge scrims protect `>= 4.5:1` text contrast on glass chrome over busy content (`VIS-RULE-003`).
+- The top fading edge keeps scrolled content from colliding with status-bar indicators, and with the bottom scrim protects `>= 4.5:1` text contrast on glass chrome over busy content (`VIS-RULE-003`).
 - When `overlayVisible`, the dismiss scrim consumes taps outside the overlay; the overlay component must expose its own dismiss action for screen readers.
 - `contentPadding` keeps the last list item reachable above the bottom island and gesture navigation bar.
 
