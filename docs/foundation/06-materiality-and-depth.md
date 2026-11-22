@@ -64,7 +64,7 @@ While **Glass Morphism** acts as a flat, light-scattering frosted sheet, **Liqui
 1. **Convex Bevel Refraction & Center Doming (`LIQUID_GLASS_AGSL`):**
    - Preserves a clearer interior safe zone (`liquidBlurRadius = 10.dp`, `liquidTint = 54%` Light / `66%` Dark) while bending background UV coordinates along an `11.dp` outer bevel (`refraction = 7.5.dp`) using SDF normal gradients ($\nabla \text{SDF}$).
 2. **Prismatic Chromatic Dispersion (`dispersion = 1.45.dp`):**
-   - Separates Red, Green, and Blue backdrop samples along the curved normal vector, producing a subtle spectral prism fringe at high-curvature corners and during fast motion.
+   - Samples six spectral taps (red outermost, blue innermost) along the curved normal vector. The separation is proportional to the local refraction displacement, so the fringe appears only where the bevel bends the backdrop and vanishes where the lens is flat; it follows the backdrop content instead of a fixed colored stroke.
 3. **Volumetric Fresnel Rings & Secondary Bounce Rim:**
    - Renders 5 feathered concentric Fresnel inner glow rings (`7.5.dp` inset), a top-left droplet catchlight, and a bottom-right internal bounce reflection that gives the capsule physical thickness.
 4. **Interactive Touch Illumination & Gel Bounce (`.interactive()` via `Modifier.fluidPressScale`):**
@@ -89,7 +89,7 @@ While **Glass Morphism** acts as a flat, light-scattering frosted sheet, **Liqui
 | **Edge Bevel & Refraction** | None | None | None (Flat diffused sheet) | None (Flat diffused sheet) | `bevelWidth = 11.dp`, `refraction = 7.5.dp` | `bevelWidth = 11.dp`, `refraction = 7.5.dp` |
 | **Chromatic Dispersion** | None | None | None | None | `dispersion = 1.45.dp` | `dispersion = 1.45.dp` |
 | **Surface Texture / Volume** | Flat opaque | Flat opaque | Frosted micro-grain (`~1.8%`) | Frosted micro-grain (`~2.2%`) | 5-step Fresnel rings + Top/Bottom catchlights | 5-step Fresnel rings + Top/Bottom catchlights |
-| **Perimeter Border / Rim** | `1.dp` `border.default` (`#E2E8F0`) | `1.dp` `border.default` (`#2D313E`) | `1.dp` Specular `White 55% → 8%` | `1.dp` Specular `White 34% → 6%` | `1.dp` Specular `White 55% → 8%` + Prism Rim | `1.dp` Specular `White 34% → 6%` + Prism Rim |
+| **Perimeter Border / Rim** | `1.dp` `border.default` (`#E2E8F0`) | `1.dp` `border.default` (`#2D313E`) | `1.dp` Specular `White 55% → 8%` | `1.dp` Specular `White 34% → 6%` | `1.dp` Specular `White 55% → 8%` | `1.dp` Specular `White 34% → 6%` |
 
 **Contrast floor (`VIS-RULE-003`):** `frostedTint` (`Glass Morphism`) and `liquidTint` (`Liquid Glass`) in both `Light` and `Dark` modes keep `content.primary` at `>= 4.5:1` over both a pure white (`#FFFFFF`) and a pure black (`#000000`) backdrop; `AuraGlassTest` fails the build if any tint change breaks this mathematical invariant.
 

@@ -69,7 +69,8 @@ Floating chrome (top pill bar, bottom island, dialogs, snackbars) needs real tra
 
 ```text
 root (Box: dual shadow → clip(shape))
- ├── backdrop   (graphicsLayer renderEffect: blur / AGSL refraction; draws translated Layer 0 snapshot)
+ ├── backdrop   (graphicsLayer renderEffect: blur / AGSL refraction; draws translated Layer 0 snapshot,
+ │               inflated by a sampling margin and trimmed by the root clip)
  ├── tint       (adaptive surface wash; surface.floating at 98% in Solid fallback)
  ├── stroke     (diagonal specular gradient border)
  └── content    (BoxScope slot, rendered sharp above the effect layer)
@@ -78,7 +79,7 @@ root (Box: dual shadow → clip(shape))
 | Part ID | Responsibility | Required |
 |---|---|---|
 | `root` | Shape, clip, two-layer shadow from the `elevation` rung (default `AuraTheme.elevation.level2`) | Yes |
-| `backdrop` | Samples `GlassBackdropState` and applies the material `RenderEffect` | No (skipped in `Solid` fallback) |
+| `backdrop` | Samples `GlassBackdropState` and applies the material `RenderEffect`. The effect layer extends past the surface by a sampling margin (`Glass`: blur radius; `LiquidGlass`: soft blur + refraction + rim dispersion), clamped per side to the recorded Layer 0 bounds, so the blur and edge refraction read real neighbouring content instead of replicated edge pixels | No (skipped in `Solid` fallback) |
 | `tint` | Translucent wash keeping foreground legible | Yes |
 | `stroke` | Specular edge highlight (`borderWidth`) | Yes |
 | `content` | Caller content | Yes |
@@ -89,7 +90,7 @@ root (Box: dual shadow → clip(shape))
 
 | Requested (`material`, after theme cap) | Optical Signature (`Light` / `Dark` Mode Separated) | API 33+ | API 31–32 | API 26–30 | Reduced Transparency |
 |---|---|---|---|---|---|
-| **`LiquidGlass`** | **Refractive Optical Lens:** `10dp` soft interior blur + `11dp` convex bevel AGSL refraction (`7.5dp`) + `1.45dp` RGB dispersion + 5-step Fresnel rings + secondary bounce rim (`Light 54%` / `Dark 66%` tint) | AGSL bevel refraction + dispersion + Fresnel | Frosted soft blur | `Solid` (`surface.floating` 98%, no backdrop) | `Solid` (`surface.floating` 98%, no backdrop) |
+| **`LiquidGlass`** | **Refractive Optical Lens:** `10dp` soft interior blur + `11dp` convex bevel AGSL refraction (`7.5dp`) + `1.45dp` six-tap spectral dispersion proportional to the refraction (none where the lens is flat) + 5-step Fresnel rings + secondary bounce rim (`Light 54%` / `Dark 66%` tint) | AGSL bevel refraction + dispersion + Fresnel | Frosted soft blur | `Solid` (`surface.floating` 98%, no backdrop) | `Solid` (`surface.floating` 98%, no backdrop) |
 | **`Glass`** *(Glass Morphism)* | **Frosted Acrylic Sheet:** `26dp` uniform backdrop blur + `1.20–1.35x` vibrancy saturation boost + directional `1dp` specular hairline (`Light: White 72% tint, 55%→8% rim` / `Dark: Obsidian #1E1E22 68% tint, 34%→6% rim`) | Blur `26dp` + saturation boost + specular rim | Blur + saturation + specular rim | `Solid` (`surface.floating` 98%, no backdrop) | `Solid` (`surface.floating` 98%, no backdrop) |
 | **`Solid`** | **Opaque Surface:** Tokenized `surface.floating` (`98%` alpha) + crisp `1dp` `border.default` | `Solid` | `Solid` | `Solid` | `Solid` |
 
