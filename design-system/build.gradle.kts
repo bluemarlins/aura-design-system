@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.github.bluemarlins"
-version = "2.2.0"
+version = "2.2.1"
 
 android {
     namespace = "io.github.bluemarlins.aura"
@@ -82,7 +82,7 @@ publishing {
         register<MavenPublication>("release") {
             groupId = "com.github.bluemarlins"
             artifactId = "aura-design-system"
-            version = "2.2.0"
+            version = "2.2.1"
 
             afterEvaluate {
                 from(components["release"])
