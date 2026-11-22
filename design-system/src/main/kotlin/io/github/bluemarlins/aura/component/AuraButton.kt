@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -243,6 +244,12 @@ private fun resolveAuraButtonColors(
  * @param leadingIcon Optional icon composable rendered before [text].
  * @param trailingIcon Optional icon composable rendered after [text].
  */
+/**
+ * Corner radius override for buttons nested in a rounded container, so the inner corner stays
+ * concentric with the outer one (outer radius − inset). `null` keeps the size's own radius.
+ */
+internal val LocalAuraButtonCornerRadius = staticCompositionLocalOf<Dp?> { null }
+
 @Composable
 fun AuraButton(
     text: String,
@@ -263,7 +270,7 @@ fun AuraButton(
     val reducedMotion = rememberAuraReducedMotion()
     val sizeSpec = size.toSpec()
     val labelTextStyle = sizeSpec.textStyle(size, typography)
-    val shape = RoundedCornerShape(sizeSpec.cornerRadius)
+    val shape = RoundedCornerShape(LocalAuraButtonCornerRadius.current ?: sizeSpec.cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by rememberAuraTactilePressed(interactionSource, motion.minPressDurationMillis)
     val pressedActive = enabled && !loading && isPressed

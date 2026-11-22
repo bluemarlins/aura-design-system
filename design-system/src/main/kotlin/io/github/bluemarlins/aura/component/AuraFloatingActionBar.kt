@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,12 +110,19 @@ fun AuraFloatingActionBar(
                         textAlign = TextAlign.Center,
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = content,
-                )
+                // Concentric corners: buttons sit InnerPadding inside a CornerRadius dock, so their
+                // radius is the difference — otherwise a 12dp button reads as a misfit in a 28dp dock.
+                CompositionLocalProvider(
+                    LocalAuraButtonCornerRadius provides
+                        AuraFloatingActionBarDefaults.CornerRadius - AuraFloatingActionBarDefaults.InnerPadding,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = content,
+                    )
+                }
             }
         }
     }
