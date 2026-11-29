@@ -119,7 +119,12 @@ sizes:
 
 ## 4. State Precedence & Behavior
 
-**State Precedence:** `Disabled` > `Error` > `Pressed` > `Checked` / `Indeterminate` / `Unchecked`.
+**State Precedence:** `Disabled` > `Error` > `Pressed` > `Focused` > `Hovered` > `Checked` / `Indeterminate` / `Unchecked`.
+
+- **Focused:** keyboard focus draws the box border in `border.focus` at `2dp`.
+- **Hovered:** pointer hover composites `interaction.hoveredOverlay` over the box (`interaction.pressedOverlay` while pressed).
+- **Labeled rows** are top-aligned: the box sits on the first line of `label` (`2dp` inset), and a single-line row pads `12dp` above and below so it stays `48dp` tall and centered.
+- **Display-only (`onCheckedChange == null`):** no click action, but the root still exposes `Role.Checkbox` and its `ToggleableState`, so screen readers announce the state.
 
 ```mermaid
 stateDiagram-v2
@@ -141,14 +146,16 @@ stateDiagram-v2
 | Element | State | Light / Dark Semantic Token |
 |---|---|---|
 | Box Fill | Checked / Indeterminate (`Enabled`) | `AuraTheme.colors.brand.primary` (or `status.error.solid` if `isError`) |
-| Box Fill | Unchecked (`Enabled`) | `AuraTheme.colors.surface.default` (or transparent within row) |
+| Box Fill | Unchecked (`Enabled`) | `AuraTheme.colors.surface.default` |
 | Box Fill | `Disabled` (Checked / Unchecked) | `AuraTheme.colors.interaction.disabledContainer` |
 | Box Border | Unchecked (`Enabled`) | `AuraTheme.colors.border.strong` (`status.error.solid` if `isError`) |
 | Box Border | Checked / Indeterminate (`Enabled`) | `AuraTheme.colors.brand.primary` (`status.error.solid` if `isError`) |
 | Box Border | `Disabled` | `AuraTheme.colors.content.disabled` |
 | Check / Dash Glyph | Checked / Indeterminate (`Enabled`) | `AuraTheme.colors.brand.onPrimary` (`status.error.onSolid` if `isError`) |
 | Check / Dash Glyph | `Disabled` | `AuraTheme.colors.content.disabled` |
-| `label` Text | Unchecked / Checked+Strikethrough / Disabled | `content.primary` / `content.secondary` / `content.disabled` (`typography.bodyLarge`) |
+| `label` Text | Unchecked / Checked+Strikethrough / Error / Disabled | `content.primary` / `content.secondary` / `status.error.solid` / `content.disabled` (`typography.bodyLarge`) |
+| Box Border | `Focused` | `AuraTheme.colors.border.focus` (`2dp`) |
+| Box Overlay | `Hovered` / `Pressed` | `interaction.hoveredOverlay` / `interaction.pressedOverlay` |
 | `description` Text | `Enabled` / `Disabled` | `content.secondary` / `content.disabled` (`typography.bodySmall`) |
 
 ---
@@ -180,10 +187,10 @@ Consumes `AuraTheme.motion`:
 
 ## 8. Accessibility & Guardrails
 
-- [ ] Registers `Role.Checkbox` and `ToggleableState` (`On`, `Off`, `Indeterminate`) via `Modifier.triStateToggleable`.
-- [ ] Minimum `48dp × 48dp` interactive hit box is enforced for standalone and labeled rows alike.
-- [ ] Checked state draws both filled box AND high-contrast checkmark stroke (never relies on fill color change alone).
-- [ ] `strikethroughWhenChecked` updates visual text decoration cleanly without altering screen-reader label text.
+- **Role / state:** registers `Role.Checkbox` and `ToggleableState` (`On`, `Off`, `Indeterminate`) via `Modifier.triStateToggleable`; a display-only checkbox (`onCheckedChange == null`) exposes the same role and state through `semantics`.
+- **Touch target:** minimum `48dp × 48dp` hit box for standalone and labeled rows alike.
+- **Not color alone:** the checked state draws both a filled box and a high-contrast checkmark stroke.
+- **Strikethrough:** `strikethroughWhenChecked` changes text decoration only; the screen-reader label text is unchanged.
 
 ---
 

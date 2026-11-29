@@ -1,5 +1,6 @@
 package io.github.bluemarlins.aura.component
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -16,7 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -26,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
@@ -48,6 +53,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val PartSpecId = "aura.component.rating-bar"
+
+/** Peak scale of the star a tap newly selects (§6.1). */
+private const val StarPopScale = 1.15f
 
 /**
  * Star icon size scale for [AuraRatingBar].
@@ -190,9 +198,46 @@ fun AuraRatingBar(
     val starOutlineColor = if (enabled) colors.border.strong else colors.border.subtle
     val activeScale by animateFloatAsState(
         targetValue = if (isScrubbing && isInteractive && !reducedMotion) motion.scrubScale else 1f,
-        animationSpec = if (reducedMotion) snap() else motion.iconSpring(),
+        animationSpec = when {
+            reducedMotion -> snap()
+            isScrubbing -> motion.pressInSpring()
+            else -> motion.pressOutSpring()
+        },
         label = "AuraRatingActiveScale",
     )
+
+    // §6.1: the star a tap newly selects pops 1.0 -> 1.15 -> 1.0 on iconSpring.
+    val popScale = remember { Animatable(1f) }
+    var popIndex by remember { mutableIntStateOf(-1) }
+    var previousRating by remember { mutableFloatStateOf(clampedRating) }
+    LaunchedEffect(clampedRating) {
+        val rose = clampedRating > previousRating
+        previousRating = clampedRating
+        if (!rose || reducedMotion || isScrubbing) return@LaunchedEffect
+        popIndex = floor(clampedRating - 0.01f).toInt()
+        popScale.snapTo(1f)
+        popScale.animateTo(StarPopScale, motion.iconSpring())
+        popScale.animateTo(1f, motion.iconSpring())
+    }
+
+    // Filled and half-filled glyphs crossfade per star instead of switching in one frame.
+    val fadeSpec = if (reducedMotion) snap<Float>() else tween(durationMillis = motion.stateChangeDurationMillis)
+    val fullFillAlphas = (0 until safeMaxStars).map { index ->
+        val ratio = (clampedRating - index).coerceIn(0f, 1f)
+        animateFloatAsState(
+            targetValue = if (ratio >= 0.99f) 1f else 0f,
+            animationSpec = fadeSpec,
+            label = "AuraRatingFullFill$index",
+        )
+    }
+    val halfFillAlphas = (0 until safeMaxStars).map { index ->
+        val ratio = (clampedRating - index).coerceIn(0f, 1f)
+        animateFloatAsState(
+            targetValue = if (ratio in 0.25f..0.99f) 1f else 0f,
+            animationSpec = fadeSpec,
+            label = "AuraRatingHalfFill$index",
+        )
+    }
 
     fun computeStarValueAt(pointerX: Float, isTap: Boolean): Float =
         starValueAt(
@@ -222,6 +267,7 @@ fun AuraRatingBar(
         if (!label.isNullOrBlank()) {
             AuraText(
                 text = label,
+                modifier = Modifier.auraPart(PartSpecId, "label"),
                 style = typography.labelLarge,
                 color = if (enabled) colors.content.primary else colors.content.disabled,
             )
@@ -280,8 +326,13 @@ fun AuraRatingBar(
                     for (index in 0 until safeMaxStars) {
                         val centerX = index * (starSizePx + starSpacingPx) + starSizePx / 2f
                         val starPath = buildStarPath(centerX, centerY, outerRadius, innerRadius)
-                        val fillRatio = (clampedRating - index).coerceIn(0f, 1f)
-                        val starScale = if (index == activeIndex) activeScale else 1f
+                        val fullAlpha = fullFillAlphas[index].value
+                        val halfAlpha = halfFillAlphas[index].value
+                        val starScale = when (index) {
+                            activeIndex -> activeScale * (if (index == popIndex) popScale.value else 1f)
+                            popIndex -> popScale.value
+                            else -> 1f
+                        }
 
                         scale(
                             scale = starScale,
@@ -291,28 +342,30 @@ fun AuraRatingBar(
                                 path = starPath,
                                 color = emptyStarColor,
                             )
-                            if (fillRatio >= 0.99f) {
+                            if (fullAlpha > 0f) {
                                 drawPath(
                                     path = starPath,
                                     color = filledStarColor,
+                                    alpha = fullAlpha,
                                 )
-                            } else if (fillRatio >= 0.25f) {
-                                val splitX = centerX
+                            }
+                            if (halfAlpha > 0f) {
                                 clipRect(
                                     left = centerX - starSizePx / 2f,
                                     top = 0f,
-                                    right = splitX,
+                                    right = centerX,
                                     bottom = this.size.height,
                                 ) {
                                     drawPath(
                                         path = starPath,
                                         color = filledStarColor,
+                                        alpha = halfAlpha,
                                     )
                                 }
                             }
                             drawPath(
                                 path = starPath,
-                                color = if (fillRatio > 0f) filledStarColor else starOutlineColor,
+                                color = lerp(starOutlineColor, filledStarColor, maxOf(fullAlpha, halfAlpha)),
                                 style = Stroke(width = 1.4.dp.toPx(), join = StrokeJoin.Round),
                             )
                         }
@@ -323,6 +376,7 @@ fun AuraRatingBar(
             if (showValueText) {
                 Box(
                     modifier = Modifier
+                        .auraPart(PartSpecId, "valueText")
                         .clip(AuraTheme.shapes.small)
                         .background(if (enabled) colors.brand.subtle else colors.interaction.disabledContainer)
                         .padding(horizontal = 8.dp, vertical = 4.dp),

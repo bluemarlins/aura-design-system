@@ -216,6 +216,7 @@ fun NumberFieldPreviewScreen(
                             modifier = Modifier.padding(top = 12.dp),
                         )
                     }
+                    NumberFieldReadOnlySpecimen()
                 }
             },
         )

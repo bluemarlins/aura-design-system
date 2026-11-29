@@ -76,7 +76,7 @@ internal fun resolveAdaptiveFloatingBarPhase(
     }
 
     // FAB-09: Compact Docked when IME is visible or vertical viewport height < 480dp.
-    if (isImeVisible || windowHeightDp < 480) {
+    if (isImeVisible || windowHeightDp < AdaptiveBarThresholds.CompactHeightBreakpoint.value) {
         return AdaptiveFloatingBarPhase.CompactDocked
     }
 
@@ -256,8 +256,13 @@ class AuraAdaptiveBarState internal constructor(
     var windowHeightDp: Int by mutableIntStateOf(initialWindowHeightDp)
         private set
 
-    internal var isExternallyBound: Boolean = false
-        private set
+    // Reference-counted: a screen's Bind* effect releases its binding when it leaves composition.
+    // A plain flag stayed true after a bound screen (e.g. a detail screen) was gone, so the next
+    // screen sharing this state never tracked its scroll offset and the top fading edge stayed off.
+    private var externalBindingCount: Int = 0
+
+    internal val isExternallyBound: Boolean
+        get() = externalBindingCount > 0
 
     private var accumulatedDeltaPx: Float = 0f
     private var isUserDragging: Boolean by mutableStateOf(false)
@@ -350,7 +355,7 @@ class AuraAdaptiveBarState internal constructor(
     }
 
     internal fun markExternallyBound(bound: Boolean) {
-        isExternallyBound = bound
+        externalBindingCount = if (bound) externalBindingCount + 1 else (externalBindingCount - 1).coerceAtLeast(0)
     }
 
     fun reset() {
@@ -385,7 +390,7 @@ class AuraAdaptiveBarState internal constructor(
             isScrollableContent &&
             !isPinned &&
             !isImeVisible &&
-            windowHeightDp >= 480
+            windowHeightDp >= AdaptiveBarThresholds.CompactHeightBreakpoint.value
         ) {
             val absDelta = abs(accumulatedDeltaPx)
             if (absDelta >= jitterSlopPx) {
@@ -555,21 +560,25 @@ fun BindAdaptiveBarToScrollState(
     LaunchedEffect(scrollState, adaptiveState) {
         if (adaptiveState == null) return@LaunchedEffect
         adaptiveState.markExternallyBound(true)
-        snapshotFlow {
-            val maxVal = if (scrollState.maxValue == Int.MAX_VALUE) {
-                Float.POSITIVE_INFINITY
-            } else {
-                scrollState.maxValue.toFloat()
+        try {
+            snapshotFlow {
+                val maxVal = if (scrollState.maxValue == Int.MAX_VALUE) {
+                    Float.POSITIVE_INFINITY
+                } else {
+                    scrollState.maxValue.toFloat()
+                }
+                scrollState.value.toFloat() to maxVal
             }
-            scrollState.value.toFloat() to maxVal
+                .distinctUntilChanged()
+                .collect { (offset, maxOffset) ->
+                    adaptiveState.updateScrollBounds(
+                        scrollOffsetPx = offset,
+                        maxScrollOffsetPx = maxOffset,
+                    )
+                }
+        } finally {
+            adaptiveState.markExternallyBound(false)
         }
-            .distinctUntilChanged()
-            .collect { (offset, maxOffset) ->
-                adaptiveState.updateScrollBounds(
-                    scrollOffsetPx = offset,
-                    maxScrollOffsetPx = maxOffset,
-                )
-            }
     }
 }
 
@@ -584,40 +593,44 @@ fun BindAdaptiveBarToLazyListState(
     LaunchedEffect(listState, adaptiveState) {
         if (adaptiveState == null) return@LaunchedEffect
         adaptiveState.markExternallyBound(true)
-        snapshotFlow {
-            val layoutInfo = listState.layoutInfo
-            val visible = layoutInfo.visibleItemsInfo
-            val offsetPx = if (listState.firstVisibleItemIndex == 0) {
-                listState.firstVisibleItemScrollOffset.toFloat()
-            } else {
-                val avgItemHeight = if (visible.isNotEmpty()) {
-                    visible.sumOf { it.size }.toFloat() / visible.size.toFloat()
-                } else {
-                    adaptiveState.collapseThresholdPx
-                }
-                (listState.firstVisibleItemIndex * avgItemHeight) + listState.firstVisibleItemScrollOffset.toFloat()
-            }
-
-            val maxScrollPx = when {
-                !listState.canScrollForward && listState.firstVisibleItemIndex == 0 ->
+        try {
+            snapshotFlow {
+                val layoutInfo = listState.layoutInfo
+                val visible = layoutInfo.visibleItemsInfo
+                val offsetPx = if (listState.firstVisibleItemIndex == 0) {
                     listState.firstVisibleItemScrollOffset.toFloat()
-                visible.isNotEmpty() && visible.size == layoutInfo.totalItemsCount -> {
-                    val contentSpan = (visible.last().offset + visible.last().size) - visible.first().offset +
-                        layoutInfo.beforeContentPadding + layoutInfo.afterContentPadding
-                    val viewportSpan = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
-                    (contentSpan - viewportSpan).coerceAtLeast(0).toFloat()
+                } else {
+                    val avgItemHeight = if (visible.isNotEmpty()) {
+                        visible.sumOf { it.size }.toFloat() / visible.size.toFloat()
+                    } else {
+                        adaptiveState.collapseThresholdPx
+                    }
+                    (listState.firstVisibleItemIndex * avgItemHeight) + listState.firstVisibleItemScrollOffset.toFloat()
                 }
-                else -> Float.POSITIVE_INFINITY
+
+                val maxScrollPx = when {
+                    !listState.canScrollForward && listState.firstVisibleItemIndex == 0 ->
+                        listState.firstVisibleItemScrollOffset.toFloat()
+                    visible.isNotEmpty() && visible.size == layoutInfo.totalItemsCount -> {
+                        val contentSpan = (visible.last().offset + visible.last().size) - visible.first().offset +
+                            layoutInfo.beforeContentPadding + layoutInfo.afterContentPadding
+                        val viewportSpan = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+                        (contentSpan - viewportSpan).coerceAtLeast(0).toFloat()
+                    }
+                    else -> Float.POSITIVE_INFINITY
+                }
+                offsetPx to maxScrollPx
             }
-            offsetPx to maxScrollPx
+                .distinctUntilChanged()
+                .collect { (offset, maxOffset) ->
+                    adaptiveState.updateScrollBounds(
+                        scrollOffsetPx = offset,
+                        maxScrollOffsetPx = maxOffset,
+                    )
+                }
+        } finally {
+            adaptiveState.markExternallyBound(false)
         }
-            .distinctUntilChanged()
-            .collect { (offset, maxOffset) ->
-                adaptiveState.updateScrollBounds(
-                    scrollOffsetPx = offset,
-                    maxScrollOffsetPx = maxOffset,
-                )
-            }
     }
 }
 
@@ -632,39 +645,43 @@ fun BindAdaptiveBarToLazyGridState(
     LaunchedEffect(gridState, adaptiveState) {
         if (adaptiveState == null) return@LaunchedEffect
         adaptiveState.markExternallyBound(true)
-        snapshotFlow {
-            val layoutInfo = gridState.layoutInfo
-            val visible = layoutInfo.visibleItemsInfo
-            val offsetPx = if (gridState.firstVisibleItemIndex == 0) {
-                gridState.firstVisibleItemScrollOffset.toFloat()
-            } else {
-                val firstRowHeight = visible.firstOrNull()?.size?.height?.toFloat()
-                    ?: adaptiveState.collapseThresholdPx
-                adaptiveState.collapseThresholdPx.coerceAtLeast(firstRowHeight) +
+        try {
+            snapshotFlow {
+                val layoutInfo = gridState.layoutInfo
+                val visible = layoutInfo.visibleItemsInfo
+                val offsetPx = if (gridState.firstVisibleItemIndex == 0) {
                     gridState.firstVisibleItemScrollOffset.toFloat()
-            }
-
-            val maxScrollPx = when {
-                !gridState.canScrollForward && gridState.firstVisibleItemIndex == 0 ->
-                    gridState.firstVisibleItemScrollOffset.toFloat()
-                visible.isNotEmpty() && visible.size == layoutInfo.totalItemsCount -> {
-                    val firstTop = visible.minOf { it.offset.y }
-                    val lastBottom = visible.maxOf { it.offset.y + it.size.height }
-                    val contentSpan = (lastBottom - firstTop) +
-                        layoutInfo.beforeContentPadding + layoutInfo.afterContentPadding
-                    val viewportSpan = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
-                    (contentSpan - viewportSpan).coerceAtLeast(0).toFloat()
+                } else {
+                    val firstRowHeight = visible.firstOrNull()?.size?.height?.toFloat()
+                        ?: adaptiveState.collapseThresholdPx
+                    adaptiveState.collapseThresholdPx.coerceAtLeast(firstRowHeight) +
+                        gridState.firstVisibleItemScrollOffset.toFloat()
                 }
-                else -> Float.POSITIVE_INFINITY
+
+                val maxScrollPx = when {
+                    !gridState.canScrollForward && gridState.firstVisibleItemIndex == 0 ->
+                        gridState.firstVisibleItemScrollOffset.toFloat()
+                    visible.isNotEmpty() && visible.size == layoutInfo.totalItemsCount -> {
+                        val firstTop = visible.minOf { it.offset.y }
+                        val lastBottom = visible.maxOf { it.offset.y + it.size.height }
+                        val contentSpan = (lastBottom - firstTop) +
+                            layoutInfo.beforeContentPadding + layoutInfo.afterContentPadding
+                        val viewportSpan = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+                        (contentSpan - viewportSpan).coerceAtLeast(0).toFloat()
+                    }
+                    else -> Float.POSITIVE_INFINITY
+                }
+                offsetPx to maxScrollPx
             }
-            offsetPx to maxScrollPx
+                .distinctUntilChanged()
+                .collect { (offset, maxOffset) ->
+                    adaptiveState.updateScrollBounds(
+                        scrollOffsetPx = offset,
+                        maxScrollOffsetPx = maxOffset,
+                    )
+                }
+        } finally {
+            adaptiveState.markExternallyBound(false)
         }
-            .distinctUntilChanged()
-            .collect { (offset, maxOffset) ->
-                adaptiveState.updateScrollBounds(
-                    scrollOffsetPx = offset,
-                    maxScrollOffsetPx = maxOffset,
-                )
-            }
     }
 }

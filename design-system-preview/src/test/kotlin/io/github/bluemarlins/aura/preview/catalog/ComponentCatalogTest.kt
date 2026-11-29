@@ -124,7 +124,7 @@ class ComponentCatalogTest {
 
     @Test
     fun `every registered catalog item has Ready status`() {
-        assertEquals(26 + ShowcaseGroups.all.size, ComponentCatalog.items.size)
+        assertEquals(34 + ShowcaseGroups.all.size, ComponentCatalog.items.size)
         assertEquals(
             setOf(CatalogStatus.Ready),
             ComponentCatalog.items.map { it.status }.toSet(),
@@ -132,12 +132,12 @@ class ComponentCatalogTest {
     }
 
     @Test
-    fun `all five action button types are registered as ready under Actions`() {
+    fun `all action components are registered as ready under Actions`() {
         val actionItems = ComponentCatalog.items.filter { it.category == CatalogCategory.Actions }
         val actionIds = actionItems.map { it.id }.toSet()
 
         assertEquals(
-            setOf("button", "icon-button", "fab", "segmented-button", "chip-button"),
+            setOf("button", "icon-button", "fab", "segmented-button", "chip-button", "floating-action-bar"),
             actionIds,
         )
         assertEquals(

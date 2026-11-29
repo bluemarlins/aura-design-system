@@ -1,0 +1,1126 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aura Glass Anatomy</title>
+<style>
+:root{
+  --bg:#f5f5f2; --surface:#ffffff; --surface-2:#f0f0ec; --ink:#17171a; --muted:#5d6068; --line:#e2e2dc;
+  --accent:#3451d1; --accent-soft:#e6eafc; --ok:#2b8a3e; --ok-soft:#e3f4e6; --warn:#c2580a; --warn-soft:#fdeedd;
+  --bad:#c42b2b; --bad-soft:#fbe4e4; --code:#f3f3ef; --code-ink:#2a2a30;
+  --k-agsl:#7a3fd1; --k-re:#2f6fd6; --k-canvas:#0f8a7e; --k-mod:#6b6f78; --k-layer:#b5630d;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 6px 24px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111114; --surface:#1a1a1f; --surface-2:#222228; --ink:#ececf0; --muted:#a0a3ad; --line:#2e2e36;
+    --accent:#8ea2ff; --accent-soft:#252c4d; --ok:#6fd08a; --ok-soft:#1c3324; --warn:#f3a25e; --warn-soft:#3a2a1a;
+    --bad:#ff8080; --bad-soft:#3c1e20; --code:#16161b; --code-ink:#d9d9e2;
+    --k-agsl:#b48cff; --k-re:#7fb0ff; --k-canvas:#4fd1c2; --k-mod:#a5a9b3; --k-layer:#f0a65a;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 24px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111114; --surface:#1a1a1f; --surface-2:#222228; --ink:#ececf0; --muted:#a0a3ad; --line:#2e2e36;
+  --accent:#8ea2ff; --accent-soft:#252c4d; --ok:#6fd08a; --ok-soft:#1c3324; --warn:#f3a25e; --warn-soft:#3a2a1a;
+  --bad:#ff8080; --bad-soft:#3c1e20; --code:#16161b; --code-ink:#d9d9e2;
+  --k-agsl:#b48cff; --k-re:#7fb0ff; --k-canvas:#4fd1c2; --k-mod:#a5a9b3; --k-layer:#f0a65a;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 24px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.6 "Pretendard","Apple SD Gothic Neo","Segoe UI","Malgun Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+code,pre,.mono{font-family:"JetBrains Mono","Cascadia Code",Consolas,ui-monospace,monospace;font-size:12.5px}
+a{color:var(--accent)}
+.wrap{max-width:1260px;margin:0 auto;padding:0 16px}
+header.top{padding:40px 0 20px}
+h1{font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-size:21px;letter-spacing:-.01em;margin:0 0 4px}
+h3{font-size:15px;margin:0 0 6px}
+.sub{color:var(--muted);margin:0}
+section{margin:28px 0 44px}
+.sec-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sec-head .num{font:600 12px/1 inherit;color:var(--accent);background:var(--accent-soft);padding:5px 8px;border-radius:6px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.pad{padding:18px}
+.tldr{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+.tldr .card{padding:16px}
+.tldr .k{font-size:12px;color:var(--muted);margin-bottom:4px}
+.tldr .v{font-weight:650;font-size:15px}
+.tldr p{margin:6px 0 0;color:var(--muted);font-size:13.5px}
+.badge{display:inline-flex;align-items:center;gap:4px;font:600 11px/1 inherit;padding:4px 7px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.b-agsl{color:var(--k-agsl)} .b-re{color:var(--k-re)} .b-canvas{color:var(--k-canvas)} .b-mod{color:var(--k-mod)} .b-layer{color:var(--k-layer)}
+.st{display:inline-block;font:650 11px/1 inherit;padding:4px 8px;border-radius:6px}
+.st.ok{background:var(--ok-soft);color:var(--ok)} .st.warn{background:var(--warn-soft);color:var(--warn)} .st.bad{background:var(--bad-soft);color:var(--bad)}
+
+/* Lab */
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+.stage-card{padding:12px}
+.stage{position:relative;width:100%;height:460px;border-radius:10px;overflow:hidden;touch-action:none;cursor:grab;background:#888}
+.stage.drag{cursor:grabbing}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage .hint{position:absolute;left:10px;bottom:10px;font-size:12px;color:#fff;background:rgba(0,0,0,.45);padding:4px 8px;border-radius:6px;pointer-events:none}
+.stage .dbg-legend{position:absolute;right:10px;top:10px;max-width:46%;font-size:12px;line-height:1.45;color:#fff;background:rgba(0,0,0,.62);padding:8px 10px;border-radius:8px;pointer-events:none;display:none}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg button{border:0;background:transparent;color:var(--muted);font:600 12.5px/1 inherit;padding:8px 10px;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 12.5px/1 inherit;padding:9px 11px;border-radius:8px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+select{font:600 12.5px/1 inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.below{display:grid;grid-template-columns:minmax(0,1fr) 216px;gap:12px;margin-top:12px}
+.zoomwrap{position:relative}
+#zoom{width:216px;height:216px;border-radius:10px;border:1px solid var(--line);image-rendering:pixelated;background:#000;display:block}
+.zoomwrap .cap{font-size:11.5px;color:var(--muted);margin-top:4px}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}
+.sl label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.sl label b{color:var(--ink);font-weight:600}
+.sl input{width:100%;accent-color:var(--accent)}
+.side{padding:14px;position:sticky;top:12px}
+.side h3{display:flex;justify-content:space-between;align-items:center}
+.layers{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--line)}
+.layers li{display:grid;grid-template-columns:22px 1fr auto;gap:6px;align-items:start;padding:7px 2px;border-bottom:1px solid var(--line);font-size:13px}
+.layers li.na{opacity:.35}
+.layers li.flash{background:var(--accent-soft)}
+.layers li .nm{font-weight:600;line-height:1.3}
+.layers li .rf{display:block;color:var(--muted);font-size:11px;font-family:"JetBrains Mono",Consolas,monospace}
+.layers li .ds{display:block;color:var(--muted);font-size:11.5px;line-height:1.35;margin-top:2px}
+.layers input{margin-top:3px;accent-color:var(--accent)}
+.grp{font:700 10.5px/1 inherit;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 2px 4px!important;border-bottom:0!important;display:block!important}
+
+/* chain */
+.chains{display:grid;gap:12px}
+.chain{padding:14px 16px}
+.chain h3{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin-top:8px}
+.node{border:1px solid var(--line);background:var(--surface-2);border-radius:9px;padding:8px 10px;font-size:12.5px;min-width:110px}
+.node .t{font-weight:650;display:block}
+.node .s{color:var(--muted);font-size:11.5px}
+.node.agsl{border-color:var(--k-agsl)} .node.re{border-color:var(--k-re)} .node.canvas{border-color:var(--k-canvas)} .node.mod{border-color:var(--k-mod)} .node.layer{border-color:var(--k-layer)}
+.arrow{align-self:center;color:var(--muted);font-weight:700}
+.note{font-size:13px;color:var(--muted);margin:8px 0 0}
+
+/* code */
+.agsl-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+pre.code{margin:0;background:var(--code);color:var(--code-ink);border-radius:10px;padding:12px 0;overflow:auto;max-height:640px;border:1px solid var(--line)}
+pre.code .ln{display:block;padding:0 14px;white-space:pre}
+pre.code .ln[data-s]{cursor:pointer}
+pre.code .ln.hl{background:var(--accent-soft)}
+.steps{display:flex;flex-direction:column;gap:8px}
+.step{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer}
+.step.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.step .h{display:flex;gap:8px;align-items:center;font-weight:650}
+.step .h i{font-style:normal;font:700 11px/1 inherit;background:var(--accent);color:#fff;border-radius:5px;padding:4px 6px}
+.step p{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.step .f{font-family:"JetBrains Mono",Consolas,monospace;font-size:12px;color:var(--ink);background:var(--code);border-radius:6px;padding:6px 8px;margin-top:6px;display:block;white-space:pre-wrap}
+
+/* audit */
+table.audit{width:100%;border-collapse:collapse;font-size:13.5px}
+table.audit th,table.audit td{text-align:left;vertical-align:top;padding:11px 12px;border-bottom:1px solid var(--line)}
+table.audit th{font-size:12px;color:var(--muted);font-weight:600;background:var(--surface-2)}
+table.audit td:first-child{font-weight:650;white-space:nowrap}
+.tbl-scroll{overflow-x:auto}
+
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chart{padding:14px}
+.chart canvas{width:100%;height:260px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend span::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;background:var(--c);vertical-align:middle;margin-right:5px}
+.legend span.dash::before{background:repeating-linear-gradient(90deg,var(--c) 0 4px,transparent 4px 7px)}
+
+.meta-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:start}
+#metaSvg{width:100%;height:auto;display:block;border-radius:10px}
+
+.backlog{display:grid;gap:10px}
+.bl{padding:14px 16px;display:grid;grid-template-columns:54px 1fr;gap:12px}
+.bl .p{font:800 13px/1 inherit;border-radius:8px;display:flex;align-items:center;justify-content:center;height:34px}
+.bl .p.p0{background:var(--bad-soft);color:var(--bad)} .bl .p.p1{background:var(--warn-soft);color:var(--warn)} .bl .p.p2{background:var(--accent-soft);color:var(--accent)}
+.bl h3{margin:0 0 4px}
+.bl p{margin:0;color:var(--muted);font-size:13.5px}
+.bl .fix{margin-top:6px;font-size:13px;color:var(--ink)}
+footer{padding:24px 0 60px;color:var(--muted);font-size:12.5px}
+
+@media (max-width:980px){
+  .lab{grid-template-columns:1fr}
+  .side{position:static}
+  .tldr,.charts,.agsl-grid,.meta-grid{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .stage{height:360px}
+  .below{grid-template-columns:1fr}
+  #zoom{width:100%;height:auto;aspect-ratio:1}
+  .sliders{grid-template-columns:1fr}
+  h1{font-size:24px}
+  .bl{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>Aura Glass — Effect Anatomy</h1>
+  <p class="sub"><code>GlassSurface.kt</code>의 <b>Glass (Glass Morphism)</b>와 <b>LiquidGlass</b>가 어떤 레이어로 쌓이고, 각 레이어가 어떤 광학 현상을 어떻게 근사하는지 해부합니다. 아래 실험실은 Android 파이프라인(ColorMatrix → Blur → AGSL → Canvas overlay)을 WebGL2로 1:1 포팅한 것입니다.</p>
+  <div class="tldr">
+    <div class="card"><div class="k">Glass (Frosted)</div><div class="v">AGSL 없음 · RenderEffect 체인</div><p><code>createColorFilterEffect</code>(채도·게인) → <code>createBlurEffect</code>(26dp) + 틴트 72% + 그레인 + 스페큘러 스트로크. API 31+.</p></div>
+    <div class="card"><div class="k">LiquidGlass</div><div class="v">AGSL RuntimeShader + 체인 + Canvas</div><p>채도 → 블러 10dp → <b>AGSL</b>(굴절·RGB 분산·림) → 틴트 54% → Canvas 오버레이 4종 → 스트로크. API 33+.</p></div>
+    <div class="card"><div class="k">LiquidMetaballBridge</div><div class="v">AGSL 없음 · Blur + Alpha Threshold</div><p>Canvas 경로 → 블러 4.5dp → ColorMatrix <code>α' = 18α − 7.5</code>로 고전적인 gooey 메타볼.</p></div>
+  </div>
+</header>
+
+<!-- ============ LAB ============ -->
+<section id="lab">
+  <div class="sec-head"><span class="num">01</span><h2>Live Lab: 레이어를 하나씩 켜고 끄기</h2><span class="sub">글래스를 드래그하고, 오른쪽 레이어 스택에서 개별 효과를 끄거나 디버그 뷰로 셰이더 내부 값을 보세요.</span></div>
+  <div class="lab">
+    <div class="card stage-card">
+      <div class="stage" id="stage">
+        <canvas id="gl"></canvas>
+        <canvas id="ov"></canvas>
+        <div class="dbg-legend" id="dbgLegend"></div>
+        <div class="hint">드래그해서 글래스 이동 · 마우스 위치를 오른쪽 아래 돋보기가 5× 확대</div>
+      </div>
+      <div class="toolbar">
+        <div class="seg" id="segMat"><button data-v="glass">Glass</button><button data-v="liquid" class="on">LiquidGlass</button></div>
+        <div class="seg" id="segTheme"><button data-v="light" class="on">Light</button><button data-v="dark">Dark</button></div>
+        <div class="seg" id="segModel" title="LiquidGlass 셰이더 모델"><button data-v="current" class="on">현재 AGSL</button><button data-v="proposed">제안: 물리 기반</button></div>
+        <div class="seg" id="segBack"><button data-v="photo" class="on">Photo</button><button data-v="stripes">Stripes</button><button data-v="feed">Feed</button></div>
+        <div class="seg" id="segShape"><button data-v="pill" class="on">Pill (50%)</button><button data-v="rounded">Rounded 28dp</button></div>
+        <select id="debug">
+          <option value="final">뷰: 최종 합성</option>
+          <option value="raw">뷰: Layer 0 원본 (snapshot)</option>
+          <option value="sat">뷰: 채도 ColorMatrix 이후</option>
+          <option value="blur">뷰: Blur 이후 (AGSL 입력)</option>
+          <option value="sdf" data-liquid>뷰: SDF 거리장 + bevel</option>
+          <option value="normal" data-liquid>뷰: 법선 (normal)</option>
+          <option value="lens" data-liquid>뷰: 렌즈 강도 (lensPower)</option>
+          <option value="vec" data-liquid>뷰: 굴절 변위 벡터</option>
+          <option value="disp" data-liquid>뷰: 분산 크기 |R−B|</option>
+          <option value="rim" data-liquid>뷰: 림/프레넬 항</option>
+        </select>
+      </div>
+      <div class="below">
+        <div class="sliders" id="sliders"></div>
+        <div class="zoomwrap"><canvas id="zoom" width="432" height="432"></canvas><div class="cap" id="zoomCap">돋보기 5×</div></div>
+      </div>
+    </div>
+
+    <aside class="card side">
+      <h3>레이어 스택 <span style="display:flex;gap:6px"><button class="btn" id="btnPlay">▶ 단계 재생</button><button class="btn" id="btnPreset" title="중복 하이라이트 제거 + 물리 모델">제안 프리셋</button></span></h3>
+      <div class="sub" style="font-size:12px">위가 화면 앞쪽(나중에 그려짐). 회색 항목은 현재 Material에서 그려지지 않는 레이어.</div>
+      <ul class="layers" id="layers"></ul>
+      <div style="display:flex;gap:6px;margin-top:10px"><button class="btn" id="btnAllOn">모두 켜기</button><button class="btn" id="btnAllOff">모두 끄기</button><button class="btn" id="btnReset">초기화</button></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ CHAIN ============ -->
+<section id="chain">
+  <div class="sec-head"><span class="num">02</span><h2>RenderEffect 체인 구조</h2><span class="sub"><code>createChainEffect(outer, inner)</code>는 <b>inner가 먼저</b> 적용됩니다.</span></div>
+  <div class="chains">
+    <div class="card chain">
+      <h3>Glass <span class="badge b-re">RenderEffect only</span></h3>
+      <div class="flow">
+        <div class="node layer"><span class="t">Layer 0 snapshot</span><span class="s">GraphicsLayer.record → translate(−rel)</span></div><span class="arrow">→</span>
+        <div class="node re"><span class="t">ColorMatrix</span><span class="s">setSaturation(1.35 / 1.22) × gain(1 / 0.9)</span></div><span class="arrow">→</span>
+        <div class="node re"><span class="t">Blur 26 / 28dp</span><span class="s">σ = 0.577·r + 0.5, TileMode.CLAMP</span></div><span class="arrow">→</span>
+        <div class="node mod"><span class="t">clip(shape)</span><span class="s">graphicsLayer clip</span></div><span class="arrow">→</span>
+        <div class="node mod"><span class="t">Tint</span><span class="s">White 72% / #1E1E22 68%</span></div><span class="arrow">→</span>
+        <div class="node canvas"><span class="t">Grain</span><span class="s">96px noise, α 1.8%</span></div><span class="arrow">→</span>
+        <div class="node mod"><span class="t">Stroke</span><span class="s">1dp gradient α .55→.08</span></div>
+      </div>
+      <p class="note"><code>createChainEffect(blur, satFilter)</code> → 채도 먼저, 블러 나중. 둘 다 선형 연산이라 순서를 바꿔도 결과는 같습니다(클램프 전까지).</p>
+    </div>
+    <div class="card chain">
+      <h3>LiquidGlass <span class="badge b-agsl">AGSL</span><span class="badge b-re">RenderEffect</span><span class="badge b-canvas">Canvas</span></h3>
+      <div class="flow">
+        <div class="node layer"><span class="t">Layer 0 snapshot</span><span class="s">글래스 bounds만큼만</span></div><span class="arrow">→</span>
+        <div class="node re"><span class="t">ColorMatrix</span><span class="s">saturation 1.32</span></div><span class="arrow">→</span>
+        <div class="node re"><span class="t">Blur 10dp</span><span class="s">CLAMP</span></div><span class="arrow">→</span>
+        <div class="node agsl"><span class="t">LIQUID_GLASS_AGSL</span><span class="s">SDF → bevel 굴절 → RGB 3-tap 분산 → 림</span></div><span class="arrow">→</span>
+        <div class="node mod"><span class="t">Tint</span><span class="s">White 54% / #1E1E22 66%</span></div><span class="arrow">→</span>
+        <div class="node canvas"><span class="t">Optical overlay</span><span class="s">링×5 · catchlight · bounce · prism rim</span></div><span class="arrow">→</span>
+        <div class="node mod"><span class="t">Stroke</span><span class="s">1dp gradient</span></div>
+      </div>
+      <p class="note"><code>createChainEffect(agslEffect, blurWithSat)</code> → 채도·블러가 먼저, AGSL이 마지막. 즉 <b>굴절·색수차는 이미 10dp 블러된 이미지</b>에서 샘플링됩니다. 1.45dp 채널 분리는 블러된 경계에서 대부분 희석됩니다.</p>
+    </div>
+    <div class="card chain">
+      <h3>LiquidMetaballBridge <span class="badge b-re">RenderEffect only</span></h3>
+      <div class="flow">
+        <div class="node canvas"><span class="t">Bridge path + anchors</span><span class="s">cubic hourglass + 원 2개</span></div><span class="arrow">→</span>
+        <div class="node re"><span class="t">Blur 4.5dp</span><span class="s">σ ≈ 3.1dp</span></div><span class="arrow">→</span>
+        <div class="node re"><span class="t">Alpha threshold</span><span class="s">α' = 18α − 7.5 (임계 α≈0.42)</span></div><span class="arrow">→</span>
+        <div class="node mod"><span class="t">layer alpha</span><span class="s">fill.alpha × merge</span></div><span class="arrow">→</span>
+        <div class="node canvas"><span class="t">Meniscus rim</span><span class="s">흰 stroke 상·하</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ AGSL ============ -->
+<section id="agsl">
+  <div class="sec-head"><span class="num">03</span><h2>AGSL 셰이더 한 줄씩 해부</h2><span class="sub">오른쪽 단계를 누르면 해당 코드가 강조됩니다. <code>GlassSurface.kt:217-271</code></span></div>
+  <div class="agsl-grid">
+    <pre class="code" id="agslCode"></pre>
+    <div class="steps" id="agslSteps"></div>
+  </div>
+</section>
+
+<!-- ============ AUDIT ============ -->
+<section id="audit">
+  <div class="sec-head"><span class="num">04</span><h2>광학 현상별 정의 상태 점검</h2><span class="sub">굴절 · 산란 · 색수차 · 프레넬 · 반사광 · 그림자</span></div>
+  <div class="card tbl-scroll">
+    <table class="audit">
+      <thead><tr><th>현상</th><th>현재 구현</th><th>실제 물리</th><th>판정</th><th>차이 / 리스크</th></tr></thead>
+      <tbody>
+        <tr><td>굴절 (Refraction)</td>
+          <td>SDF 법선 방향으로 <code>lensPower × 7.5dp</code>만큼 안쪽 샘플. <code>lensPower = smoothstep(bevel) + 0.12·dome</code></td>
+          <td>Snell 법칙 <code>n₁sinθ₁ = n₂sinθ₂</code>. 변위 ∝ tan(편향각) × 두께, 편향각은 표면 기울기(높이장의 미분)와 IOR로 결정</td>
+          <td><span class="st warn">근사</span></td>
+          <td>IOR 개념·높이 프로파일이 없어 “얼마나 굴절되는가”가 토큰 하나(refraction)로만 결정. 방향(안쪽 = 확대)은 볼록렌즈와 일치. 샘플 범위가 <b>자기 bounds로 clamp</b>되어 가장자리 밖 콘텐츠를 끌어올 수 없음</td></tr>
+        <tr><td>산란 (Scattering / Frost)</td>
+          <td>균일 등방성 Gaussian blur (Glass 26dp, Liquid 10dp) + Glass 전용 1.8% 그레인</td>
+          <td>표면 거칠기·두께에 따른 다중 산란. 두꺼운 곳일수록, 거친 면일수록 퍼짐 증가</td>
+          <td><span class="st warn">근사</span></td>
+          <td>두께/위치 무관한 단일 반경. Blur 입력이 자기 bounds라 CLAMP로 <b>가장자리 픽셀이 번짐(edge smear)</b>. 실험실의 “패딩 샘플링”을 켜고 끄며 비교</td></tr>
+        <tr><td>색수차 (Dispersion)</td>
+          <td>AGSL: R/G/B 3-tap을 법선 방향 ±<code>(0.08 + 1.25·curv)×1.45dp</code>로 분리. Canvas: 고정 cyan/magenta 테두리 2개</td>
+          <td>파장별 IOR 차(Abbe 수). 분리량 ∝ 굴절량 × Δn, 굴절이 0인 평평한 중앙은 분산도 0. 연속 스펙트럼</td>
+          <td><span class="st bad">부정확·중복</span></td>
+          <td>부호(파랑이 더 꺾임)는 맞음. 그러나 ① 중앙에도 0.08 바닥값 ② 블러 이후에 적용돼 거의 안 보임 ③ Canvas prism rim은 배경과 무관하게 항상 색 테두리를 그리는 <b>가짜 색수차</b>이며 진짜 분산과 이중 적용 ④ 주석의 “API &lt; 33 fallback”은 실제로 그려지지 않음(효과 material이 LiquidGlass일 때만 그림 = API 33+)</td></tr>
+        <tr><td>프레넬 (Fresnel)</td>
+          <td>AGSL: <code>pow(bevelT,1.85)·(0.14+0.12·light)</code>를 RGB에 더함. Canvas: 흰 링 5개 (α 0.42·(1−t)²)</td>
+          <td>Schlick: <code>F = F₀ + (1−F₀)(1−cosθ)⁵</code>, F₀≈0.04 (n=1.5). 반사가 늘면 <b>투과는 (1−F)로 줄어듦</b></td>
+          <td><span class="st warn">근사·중복</span></td>
+          <td>가산(additive)만 있고 투과 감소가 없음 → 가장자리가 밝게 “떠 보임”. 셰이더 림 + 링 5개 + bounce + stroke까지 가장자리 하이라이트가 4중</td></tr>
+        <tr><td>반사광 (Specular)</td>
+          <td>AGSL 림의 2D <code>dot(normal, lightDir)</code> + Canvas catchlight(상단 46% 그라디언트) + 대각 스트로크</td>
+          <td>3D 법선 기반 Blinn-Phong / GGX. 하이라이트 위치는 곡률·광원·시점으로 결정</td>
+          <td><span class="st warn">장식적</span></td>
+          <td>광원 방향(좌상단)은 레이어 간 일관됨. 다만 catchlight는 형태와 무관한 직사각 그라디언트라 큰 패널(Dialog)에서 평면적으로 보임</td></tr>
+        <tr><td>법선·형상 (Geometry)</td>
+          <td>SDF 중앙차분 법선, 코너 반경 = <code>cornerRadiusHint</code></td>
+          <td>실제 클립 형상과 동일한 곡면</td>
+          <td><span class="st warn">불일치 위험</span></td>
+          <td>클립은 <code>shape</code>, 셰이더·오버레이는 <code>cornerRadiusHint</code>를 사용. 두 값이 어긋나면 캡 영역 법선이 실제 실루엣과 맞지 않음(실험실: Pill + 높이 &gt; 56dp에서 디버그 뷰로 확인)</td></tr>
+        <tr><td>그림자</td>
+          <td>BlurMaskFilter 2겹 (ambient r=18dp/α .08, key r=6dp/α .14)</td>
+          <td>면광원 그림자 + 투명체는 그림자에 빛이 일부 투과(caustics)</td>
+          <td><span class="st ok">적절</span></td>
+          <td>Elevation 토큰과 연결되어 일관. 투명체 그림자 감쇠는 생략(UI 맥락에선 합리적)</td></tr>
+        <tr><td>메타볼</td>
+          <td>Blur → alpha threshold</td>
+          <td>(유체 표면장력의 시각적 근사)</td>
+          <td><span class="st ok">정석</span></td>
+          <td>표준 gooey 기법. 다만 브리지 레이어가 굴절·분산 없이 틴트 단색이라 양쪽 LiquidGlass pill과 재질감이 다름</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ PROFILES ============ -->
+<section id="profiles">
+  <div class="sec-head"><span class="num">05</span><h2>프로파일 비교: 가장자리에서 중심까지</h2><span class="sub">높이 64dp Pill, bevel 11dp, refraction 7.5dp, dispersion 1.45dp 기준. x축 = 가장자리로부터의 거리(dp)</span></div>
+  <div class="charts">
+    <div class="card chart"><h3>굴절 변위 &amp; 채널 분리</h3><canvas id="chartRefr"></canvas>
+      <div class="legend"><span style="--c:#e03131">현재 R</span><span style="--c:#2f9e44">현재 G</span><span style="--c:#1971c2">현재 B</span><span class="dash" style="--c:#e03131">제안 R (640nm)</span><span class="dash" style="--c:#2f9e44">제안 G</span><span class="dash" style="--c:#1971c2">제안 B (440nm)</span></div>
+      <p class="note">현재 모델은 중앙(x→32)에서도 R/B가 ±0.12dp 분리돼 있고, 제안 모델은 굴절이 0이 되는 곳에서 분산도 0으로 수렴합니다.</p></div>
+    <div class="card chart"><h3>가장자리 하이라이트 항</h3><canvas id="chartRim"></canvas>
+      <div class="legend"><span style="--c:#7048e8">현재 AGSL rim (최대, 광원 정렬)</span><span style="--c:#0c8599">현재 Canvas 링 5개 합 (근사)</span><span class="dash" style="--c:#e8590c">Schlick Fresnel F (n=1.5)</span></div>
+      <p class="note">Schlick F는 법선이 많이 기운 극단 가장자리에서만 급격히 커지고, 그만큼 투과광을 줄입니다. 현재는 두 가산 항이 bevel 전체에 넓게 깔립니다.</p></div>
+  </div>
+</section>
+
+<!-- ============ METABALL ============ -->
+<section id="metaball">
+  <div class="sec-head"><span class="num">06</span><h2>Metaball Bridge 원리</h2><span class="sub"><code>GlassSurface.kt:803-932</code>, <code>createMetaballAlphaThresholdEffect</code></span></div>
+  <div class="meta-grid">
+    <div class="card pad"><svg id="metaSvg" viewBox="0 0 560 200"></svg>
+      <div class="toolbar">
+        <div class="sl" style="flex:1;min-width:180px"><label>mergeProgress <b id="mmV">0.55</b></label><input id="mm" type="range" min="0" max="1" step="0.01" value="0.55"></div>
+        <div class="sl" style="flex:1;min-width:180px"><label>gap (dp) <b id="mgV">34</b></label><input id="mg" type="range" min="4" max="80" step="1" value="34"></div>
+        <div class="seg" id="segMeta"><button data-v="final" class="on">최종</button><button data-v="blur">Blur만</button><button data-v="raw">원본 경로</button></div>
+      </div>
+    </div>
+    <div class="card pad">
+      <h3>어떻게 액체처럼 붙는가</h3>
+      <p class="note" style="color:var(--ink)">① Canvas에 모래시계 모양 cubic 경로와 양 끝 앵커 원(r = 0.38h·merge)을 <b>불투명</b>하게 그림 → ② 4.5dp Gaussian blur로 알파가 부드럽게 퍼짐 → ③ <code>α' = 18α − 7.5</code>로 알파 ≈ 0.417을 기준으로 다시 날카롭게 자름. 블러로 겹친 영역의 알파가 합쳐지며 임계값을 넘으니 두 형태가 표면장력처럼 이어집니다.</p>
+      <p class="note">허리 비율 = <code>0.08 + 0.78·merge</code>, 상하 반폭 = <code>h(1−waist)/2</code>. 블러는 Canvas bounds 안에서만 일어나 앵커 원의 바깥 절반은 잘립니다(양옆 pill이 덮어서 보이지 않음).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BACKLOG ============ -->
+<section id="backlog">
+  <div class="sec-head"><span class="num">07</span><h2>개선 제안 (우선순위)</h2><span class="sub">실험실의 “제안: 물리 기반” 모델과 “패딩 샘플링”이 이 제안을 미리 보여줍니다.</span></div>
+  <div class="backlog">
+    <div class="card bl"><div class="p p0">P0</div><div><h3>백드롭을 bounds + 여백으로 샘플링</h3><p>지금은 <code>graphicsLayer(clip = true)</code> 안에 글래스 크기만큼의 Layer 0만 그려 넣고 RenderEffect를 걸기 때문에, 블러는 CLAMP로 가장자리 픽셀을 복제하고 굴절은 bounds 밖을 볼 수 없습니다.</p><div class="fix">→ 효과 레이어를 <code>3σ + refraction</code>만큼 부풀려(음수 offset) 기록하고, 효과 적용 후 shape로 클립. 셰이더 clamp 범위도 그만큼 확장.</div></div></div>
+    <div class="card bl"><div class="p p0">P0</div><div><h3>색수차를 하나의 물리 모델로 통합</h3><p>Canvas prism rim(고정 cyan/magenta)은 배경과 무관한 장식이며, API 33+에서만 그려지므로 “API &lt; 33 fallback” 역할도 하지 않습니다. AGSL 분산은 0.08 바닥값 때문에 평평한 중앙에도 번짐이 남습니다.</p><div class="fix">→ prism rim 제거, 분산량을 굴절 변위에 비례(<code>offλ = refract(I, N, 1/n(λ))</code>), Abbe 수 토큰 추가. 3-tap 대신 5~6 스펙트럼 탭으로 색 띠 대신 부드러운 무지개.</div></div></div>
+    <div class="card bl"><div class="p p1">P1</div><div><h3>높이장 + Snell 굴절 + IOR 토큰</h3><p><code>smoothstep</code> 크기를 변위로 바로 쓰는 대신, 가장자리 프로파일 <code>h(d)</code>(squircle/원호)의 기울기에서 3D 법선을 만들고 <code>refract()</code>로 방향을 구합니다.</p><div class="fix">→ 토큰: <code>ior</code>, <code>thickness</code>, <code>bevelWidth</code>, <code>abbe</code>. refraction(dp)은 파생값이 되어 크기·형상이 달라도 일관된 렌즈감.</div></div></div>
+    <div class="card bl"><div class="p p1">P1</div><div><h3>가장자리 하이라이트 4중 → Schlick Fresnel 1개 + 스페큘러 1개</h3><p>AGSL 림, Canvas 링 5개, bounce rim, 스트로크가 모두 가산으로 겹칩니다. 투과 감소가 없어 가장자리가 발광하는 듯 보입니다.</p><div class="fix">→ 셰이더에서 <code>color = T·(1−F) + Env·F + spec</code>. 링·bounce는 제거, 스트로크는 hairline 대비용(접근성)으로만 유지.</div></div></div>
+    <div class="card bl"><div class="p p1">P1</div><div><h3>분산·굴절이 블러에 묻히지 않게</h3><p>현재 체인은 blur → AGSL이라 굴절된 이미지가 이미 흐립니다. LiquidGlass의 핵심인 “선명한 렌즈 왜곡”이 10dp 블러로 약해집니다.</p><div class="fix">→ <code>liquidBlurRadius</code>를 4~6dp로 낮추고 대비는 틴트 대신 셰이더 내 <b>밝기 적응 틴트</b>(배경 휘도 기반 보정)로 확보. 또는 AGSL 먼저 → 약한 blur 순서로 바꿔 비교.</div></div></div>
+    <div class="card bl"><div class="p p1">P1</div><div><h3>셰이더 형상을 실제 Outline에서 유도</h3><p>클립은 <code>shape</code>, SDF·오버레이는 <code>cornerRadiusHint</code>를 사용합니다. 호출부가 맞춰주지 않으면 캡 영역 법선이 어긋납니다.</p><div class="fix">→ <code>shape.createOutline()</code>이 <code>Outline.Rounded</code>면 실제 코너 반경을 사용, hint는 Generic outline 전용 fallback으로 축소.</div></div></div>
+    <div class="card bl"><div class="p p2">P2</div><div><h3>도달 불가 분기 & 문서 불일치</h3><p><code>backdropRenderEffect</code>의 LiquidGlass + <code>SDK ≥ S</code> 분기는 resolver가 API 31–32에서 이미 Glass로 낮추므로 실행되지 않습니다. 이때 실제 결과는 26dp 블러 + <b>liquidTint 54%</b>(요청 material 기준)인데, 문서는 “Frosted soft blur”라고 설명합니다.</p><div class="fix">→ 분기 제거 또는 의도(soft 10dp)대로 resolver와 맞추고, 틴트 선택 기준을 effective/requested 중 하나로 통일.</div></div></div>
+    <div class="card bl"><div class="p p2">P2</div><div><h3>premultiplied 알파 안전성</h3><p>AGSL에서 <code>rgb + fresnel</code>을 알파와 무관하게 더해 반투명 백드롭에서는 rgb &gt; a인 잘못된 premultiplied 값이 생길 수 있습니다.</p><div class="fix">→ <code>rgb + fresnel * a</code> 또는 unpremul → 연산 → premul.</div></div></div>
+  </div>
+</section>
+
+<footer>
+  소스: <a href="../../design-system/src/main/kotlin/io/github/bluemarlins/aura/component/GlassSurface.kt">GlassSurface.kt</a> ·
+  <a href="../../design-system/src/main/kotlin/io/github/bluemarlins/aura/foundation/glass/AuraGlass.kt">AuraGlass.kt</a> ·
+  <a href="../components/primitives/glass-surface.md">glass-surface.md</a><br>
+  WebGL 포팅 메모: 1dp = 1 CSS px. Blur σ = 0.57735·r + 0.5 (Skia convertRadiusToSigma). 디바이스 GPU·감마 처리 차이로 실제 기기 결과와 미세하게 다를 수 있습니다.
+</footer>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------------- tokens (AuraGlass.kt) ---------------- */
+const TOK = {
+  light: { frosted: [255,255,255,.72], liquid: [255,255,255,.54], s0: .55, s1: .08, blur: 26, sat: 1.35, lsat: 1.32, noise: .018, gain: 1, text: '#121214' },
+  dark:  { frosted: [30,30,34,.68],   liquid: [30,30,34,.66],   s0: .34, s1: .06, blur: 28, sat: 1.22, lsat: 1.32, noise: .022, gain: .9, text: '#F4F4F6' },
+};
+const DEFAULTS = { liquidBlur: 10, refr: 7.5, bevel: 11, disp: 1.45, hint: 28, w: 340, h: 88, alphaMul: 1, ior: 1.5, abbe: 6, pad: 0 };
+
+const LAYERS = [
+  { g: 'Foreground' },
+  { k: 'content', name: 'Content 슬롯', kind: 'mod', kl: 'Compose', ref: ':532', mat: 'both', ds: '효과 레이어와 분리 → 항상 선명' },
+  { k: 'stroke', name: 'Specular stroke', kind: 'mod', kl: 'Modifier', ref: ':504-529', mat: 'both', ds: '1dp, 흰색 그라디언트 (0,0)→(w,h)' },
+  { g: 'Canvas optical overlay (Liquid)' },
+  { k: 'prism', name: 'Prism rim (cyan/magenta)', kind: 'canvas', kl: 'Canvas', ref: ':661-680', mat: 'liquid', ds: '고정 색 stroke 2개를 어긋나게 → 가짜 색수차' },
+  { k: 'bounce', name: 'Bounce rim', kind: 'canvas', kl: 'Canvas', ref: ':642-659', mat: 'liquid', ds: '하단 62%~ 내부 반사 stroke' },
+  { k: 'catchlight', name: 'Catchlight', kind: 'canvas', kl: 'Canvas', ref: ':627-640', mat: 'liquid', ds: '상단 46% 세로 그라디언트' },
+  { k: 'rings', name: 'Fresnel rings ×5', kind: 'canvas', kl: 'Canvas', ref: ':610-625', mat: 'liquid', ds: '1.9dp stroke 5개, α 0.42(1−t)²' },
+  { g: 'Wash' },
+  { k: 'grain', name: 'Micro-grain', kind: 'canvas', kl: 'Canvas', ref: ':490, :577', mat: 'glass', ds: '96px 단색 노이즈, 밴딩 방지' },
+  { k: 'tint', name: 'Tint', kind: 'mod', kl: 'Modifier', ref: ':488', mat: 'both', ds: '가독성 확보용 반투명 워시' },
+  { g: 'Backdrop RenderEffect' },
+  { k: 'shaderRim', name: 'AGSL rim light', kind: 'agsl', kl: 'AGSL', ref: ':265-268', mat: 'liquid', ds: 'pow(bevelT,1.85)·(0.14+0.12·light) 가산', dsP: 'Schlick Fresnel 혼합 + Blinn-Phong' },
+  { k: 'dispersion', name: 'AGSL RGB dispersion', kind: 'agsl', kl: 'AGSL', ref: ':252-262', mat: 'liquid', ds: 'R/G/B 3-tap, 법선 방향 분리', dsP: '6 스펙트럼 탭, Cauchy n(λ)' },
+  { k: 'refraction', name: 'AGSL bevel refraction', kind: 'agsl', kl: 'AGSL', ref: ':235-251', mat: 'liquid', ds: 'SDF 법선 × lensPower × 7.5dp', dsP: '높이장 법선 + refract(I,N,1/n)' },
+  { k: 'blur', name: 'Gaussian blur', kind: 're', kl: 'RenderEffect', ref: ':965, :993', mat: 'both', ds: 'Glass 26dp / Liquid 10dp, CLAMP' },
+  { k: 'sat', name: 'Saturation · gain', kind: 're', kl: 'ColorMatrix', ref: ':958, :991', mat: 'both', ds: '채도 1.35 / 1.32, Dark gain 0.9' },
+  { k: 'snapshot', name: 'Backdrop snapshot', kind: 'layer', kl: 'GraphicsLayer', ref: ':462-474', mat: 'both', ds: '꺼지면 틴트·스트로크만 (GLS-RULE-003)' },
+  { g: 'Behind' },
+  { k: 'shadow', name: 'Dual shadow', kind: 'canvas', kl: 'BlurMaskFilter', ref: ':684-737', mat: 'both', ds: 'ambient r18 α.08 + key r6 α.14' },
+];
+const ORDER = ['shadow','snapshot','sat','blur','refraction','dispersion','shaderRim','tint','grain','rings','catchlight','bounce','prism','stroke','content'];
+
+const S = {
+  material: 'liquid', theme: 'light', model: 'current', back: 'photo', shape: 'pill', debug: 'final',
+  cx: null, cy: null,
+  ...DEFAULTS, blur: TOK.light.blur,
+  on: Object.fromEntries(ORDER.map(k => [k, true])),
+  hover: null,
+};
+
+/* ---------------- DOM: segments, sliders, layers ---------------- */
+function bindSeg(id, key, after) {
+  const el = $('#' + id);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $$('button', el).forEach(x => x.classList.toggle('on', x === b));
+    S[key] = b.dataset.v; after && after(); schedule();
+  });
+}
+function setSeg(id, v) { $$('#' + id + ' button').forEach(x => x.classList.toggle('on', x.dataset.v === v)); }
+
+const SLIDERS = [
+  { k: 'blur', l: 'Glass blurRadius', min: 0, max: 48, step: 1, u: 'dp', mat: 'glass' },
+  { k: 'liquidBlur', l: 'liquidBlurRadius', min: 0, max: 30, step: .5, u: 'dp', mat: 'liquid' },
+  { k: 'refr', l: 'refraction', min: 0, max: 24, step: .5, u: 'dp', mat: 'liquid' },
+  { k: 'bevel', l: 'bevelWidth', min: 2, max: 40, step: .5, u: 'dp', mat: 'liquid' },
+  { k: 'disp', l: 'dispersion (현재)', min: 0, max: 6, step: .05, u: 'dp', mat: 'liquid', model: 'current' },
+  { k: 'abbe', l: 'Abbe V (제안, 실유리 30~60)', min: 2, max: 60, step: 1, u: '', mat: 'liquid', model: 'proposed' },
+  { k: 'ior', l: 'IOR (제안)', min: 1.05, max: 2.0, step: .01, u: '', mat: 'liquid', model: 'proposed' },
+  { k: 'hint', l: 'cornerRadiusHint', min: 4, max: 80, step: 1, u: 'dp', mat: 'both' },
+  { k: 'alphaMul', l: 'surfaceAlphaMultiplier', min: 0, max: 1, step: .01, u: '', mat: 'both' },
+  { k: 'w', l: 'width', min: 80, max: 720, step: 1, u: 'dp', mat: 'both' },
+  { k: 'h', l: 'height', min: 32, max: 320, step: 1, u: 'dp', mat: 'both' },
+  { k: 'pad', l: '패딩 샘플링 (제안 P0, 0=현재)', min: 0, max: 1, step: 1, u: '', mat: 'both', fmt: v => v ? 'ON' : 'OFF' },
+];
+function buildSliders() {
+  const box = $('#sliders'); box.innerHTML = '';
+  for (const d of SLIDERS) {
+    if (d.mat !== 'both' && d.mat !== S.material) continue;
+    if (d.model && (S.material !== 'liquid' || d.model !== S.model)) continue;
+    const w = document.createElement('div'); w.className = 'sl';
+    const fmt = d.fmt || (v => (+v).toFixed(d.step < 1 ? (d.step < .1 ? 2 : 1) : 0) + d.u);
+    w.innerHTML = `<label>${d.l} <b>${fmt(S[d.k])}</b></label><input type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${S[d.k]}">`;
+    const inp = $('input', w), out = $('b', w);
+    inp.addEventListener('input', () => { S[d.k] = +inp.value; out.textContent = fmt(S[d.k]); if (d.k === 'w' || d.k === 'h') keepInside(); schedule(); });
+    box.appendChild(w);
+  }
+}
+function buildLayers() {
+  const ul = $('#layers'); ul.innerHTML = '';
+  for (const L of LAYERS) {
+    const li = document.createElement('li');
+    if (L.g) { li.className = 'grp'; li.textContent = L.g; ul.appendChild(li); continue; }
+    const applies = L.mat === 'both' || L.mat === S.material;
+    li.className = applies ? '' : 'na'; li.dataset.k = L.k;
+    const ds = (S.model === 'proposed' && S.material === 'liquid' && L.dsP) ? L.dsP : L.ds;
+    li.innerHTML = `<input type="checkbox" ${S.on[L.k] ? 'checked' : ''} ${applies ? '' : 'disabled'}>
+      <div><span class="nm">${L.name}</span><span class="ds">${ds}</span><span class="rf">GlassSurface.kt${L.ref}</span></div>
+      <span class="badge b-${L.kind}">${L.kl}</span>`;
+    $('input', li).addEventListener('change', e => { S.on[L.k] = e.target.checked; schedule(); });
+    ul.appendChild(li);
+  }
+}
+function syncDebugOptions() {
+  $$('#debug option[data-liquid]').forEach(o => o.disabled = S.material !== 'liquid');
+  if (S.material !== 'liquid' && $('#debug').selectedOptions[0].dataset.liquid !== undefined) { $('#debug').value = 'final'; S.debug = 'final'; }
+}
+
+bindSeg('segMat', 'material', () => { buildSliders(); buildLayers(); syncDebugOptions(); });
+bindSeg('segTheme', 'theme', () => { S.blur = TOK[S.theme].blur; buildSliders(); drawBackdrop(); });
+bindSeg('segModel', 'model', () => { buildSliders(); buildLayers(); });
+bindSeg('segBack', 'back', () => drawBackdrop());
+bindSeg('segShape', 'shape');
+$('#debug').addEventListener('change', e => { S.debug = e.target.value; schedule(); });
+$('#btnAllOn').onclick = () => { ORDER.forEach(k => S.on[k] = true); buildLayers(); schedule(); };
+$('#btnAllOff').onclick = () => { ORDER.forEach(k => S.on[k] = false); buildLayers(); schedule(); };
+$('#btnReset').onclick = () => {
+  stopPlay();
+  Object.assign(S, DEFAULTS, { blur: TOK[S.theme].blur, model: 'current', shape: 'pill', debug: 'final' });
+  ORDER.forEach(k => S.on[k] = true); setSeg('segModel', 'current'); setSeg('segShape', 'pill'); $('#debug').value = 'final';
+  S.cx = null; buildSliders(); buildLayers(); resize();
+};
+$('#btnPreset').onclick = () => {
+  stopPlay();
+  S.material = 'liquid'; setSeg('segMat', 'liquid'); S.model = 'proposed'; setSeg('segModel', 'proposed');
+  S.liquidBlur = 5; S.pad = 1;
+  ORDER.forEach(k => S.on[k] = true); ['rings', 'bounce', 'prism', 'catchlight'].forEach(k => S.on[k] = false);
+  buildSliders(); buildLayers(); syncDebugOptions(); schedule();
+};
+
+let playTimer = null;
+function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; $('#btnPlay').textContent = '▶ 단계 재생'; } }
+$('#btnPlay').onclick = () => {
+  if (playTimer) return stopPlay();
+  const seq = ORDER.filter(k => { const L = LAYERS.find(x => x.k === k); return L.mat === 'both' || L.mat === S.material; });
+  ORDER.forEach(k => S.on[k] = false); buildLayers(); schedule();
+  let i = 0; $('#btnPlay').textContent = '■ 정지';
+  playTimer = setInterval(() => {
+    if (i >= seq.length) return stopPlay();
+    S.on[seq[i]] = true; buildLayers();
+    const li = $(`#layers li[data-k="${seq[i]}"]`); li && li.classList.add('flash');
+    i++; schedule();
+  }, 1000);
+};
+
+/* ---------------- canvases ---------------- */
+const stage = $('#stage'), glc = $('#gl'), ovc = $('#ov'), zc = $('#zoom');
+const ov = ovc.getContext('2d'), zx = zc.getContext('2d');
+const backCanvas = document.createElement('canvas'), bx = backCanvas.getContext('2d');
+let W = 0, H = 0, CW = 0, CH = 0, DPR = 1;
+
+const gl = glc.getContext('webgl2', { premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false });
+if (!gl) { stage.innerHTML = '<div style="padding:24px;color:#fff">이 브라우저는 WebGL2를 지원하지 않습니다.</div>'; return; }
+
+/* ---------------- backdrop painter ---------------- */
+function drawBackdrop() {
+  backCanvas.width = W; backCanvas.height = H;
+  const c = bx; c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const w = CW, h = CH, dark = S.theme === 'dark';
+  if (S.back === 'photo') {
+    const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#0b3d91'); g.addColorStop(1, '#ff7a59');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const blob = (x, y, r, col) => { const rg = c.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, col); rg.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); c.fillStyle = rg; c.fillRect(0, 0, w, h); };
+    blob(w * .2, h * .28, 220, 'rgba(255,209,102,.95)'); blob(w * .78, h * .22, 200, 'rgba(6,214,160,.85)');
+    blob(w * .62, h * .82, 240, 'rgba(239,71,111,.9)'); blob(w * .12, h * .86, 200, 'rgba(17,138,178,.9)');
+    c.fillStyle = 'rgba(255,255,255,.95)'; c.font = '800 120px system-ui,sans-serif'; c.textBaseline = 'middle'; c.fillText('AURA', w * .06, h * .5);
+    c.fillStyle = '#111'; c.fillRect(w * .55, h * .12, 10, h * .76);
+    c.fillStyle = '#fff'; for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(w * .6 + i * 34, h * .5 + Math.sin(i) * 40, 9, 0, 7); c.fill(); }
+    c.font = '500 14px system-ui,sans-serif'; c.fillStyle = 'rgba(255,255,255,.9)';
+    for (let i = 0; i < 6; i++) c.fillText('Layer 0 · live content scrolling behind floating chrome ' + '—'.repeat(i), w * .58, h * .1 + i * 22);
+  } else if (S.back === 'stripes') {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#000';
+    for (let x = 0; x < w * .5; x += 14) c.fillRect(x, 0, 7, h * .5);
+    for (let y = 0; y < h * .5; y += 14) c.fillRect(w * .5, y, w * .5, 7);
+    c.save(); c.beginPath(); c.rect(0, h * .5, w * .5, h * .5); c.clip();
+    for (let i = -h; i < w; i += 18) { c.beginPath(); c.moveTo(i, h * .5); c.lineTo(i + h * .5, h); c.lineTo(i + h * .5 + 8, h); c.lineTo(i + 8, h * .5); c.fill(); }
+    c.restore();
+    const sz = 20; for (let y = h * .5; y < h; y += sz) for (let x = w * .5; x < w; x += sz) if (((x - w * .5) / sz + (y - h * .5) / sz) % 2 < 1) c.fillRect(x, y, sz, sz);
+    const cols = ['#ff0000', '#00ff00', '#0000ff', '#ffffff', '#000000'];
+    cols.forEach((col, i) => { c.fillStyle = col; c.fillRect(w * .5 - 60 + i * 24, h * .5 - 60, 24, 120); });
+  } else {
+    c.fillStyle = dark ? '#0f0f12' : '#f4f4f1'; c.fillRect(0, 0, w, h);
+    const colsCard = dark ? '#1c1c22' : '#ffffff', ink = dark ? '#e8e8ee' : '#1a1a1e', mut = dark ? '#8d8f99' : '#70737b';
+    const hues = ['#ff8a5b', '#5b8cff', '#41c99a', '#f2c94c', '#bb6bd9', '#ef5a7a'];
+    let y = 16, k = 0;
+    while (y < h) {
+      for (let col = 0; col < 2; col++) {
+        const x = 16 + col * (w / 2), cw = w / 2 - 24, ch = 132;
+        c.fillStyle = colsCard; c.beginPath(); c.roundRect(x, y, cw, ch, 14); c.fill();
+        c.fillStyle = hues[k++ % hues.length]; c.beginPath(); c.roundRect(x + 12, y + 12, 96, 108, 10); c.fill();
+        c.fillStyle = ink; c.font = '700 16px system-ui,sans-serif'; c.textBaseline = 'top'; c.fillText('Glass over content ' + k, x + 122, y + 16);
+        c.fillStyle = mut; c.font = '400 13px system-ui,sans-serif';
+        ['굴절은 배경의 경계에서', '가장 잘 드러납니다. 텍스트', 'edges reveal refraction', 'and chromatic dispersion.'].forEach((t, i) => c.fillText(t, x + 122, y + 44 + i * 19));
+      }
+      y += 148;
+    }
+  }
+  uploadBack();
+  schedule();
+}
+
+/* ---------------- WebGL ---------------- */
+const VS = `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }`;
+const HEAD = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+out vec4 o;
+vec2 tl(){ return vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y); }
+vec4 S(sampler2D t, vec2 q){ return texture(t, vec2(q.x, uRes.y - q.y) / uRes); }
+float sdRoundBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r; }
+`;
+const FS_SAT = `
+uniform sampler2D uTex; uniform float uSat, uGain;
+void main(){
+  vec4 c = S(uTex, tl());
+  float l = dot(c.rgb, vec3(0.213, 0.715, 0.072));   // android.graphics.ColorMatrix#setSaturation
+  c.rgb = mix(vec3(l), c.rgb, uSat) * uGain;
+  o = vec4(clamp(c.rgb, 0.0, 1.0), c.a);
+}`;
+const FS_BLUR = `
+uniform sampler2D uTex; uniform vec2 uDir; uniform float uSigma; uniform vec4 uClamp;
+void main(){
+  vec2 q = tl();
+  if (uSigma < 0.3) { o = S(uTex, clamp(q, uClamp.xy, uClamp.zw)); return; }
+  int r = min(int(ceil(uSigma * 3.0)), 260);
+  vec4 acc = vec4(0.0); float ws = 0.0;
+  for (int i = -r; i <= r; i++) {
+    float f = float(i);
+    float g = exp(-f * f / (2.0 * uSigma * uSigma));
+    acc += S(uTex, clamp(q + uDir * f, uClamp.xy, uClamp.zw)) * g;   // TileMode.CLAMP at layer bounds
+    ws += g;
+  }
+  o = acc / ws;
+}`;
+const FS_LENS = `
+uniform sampler2D uTex;
+uniform vec4 uRect;
+uniform float uCorner, uBevel, uDisp, uRefr, uPad, uRefrOn, uDispOn, uRimOn, uA, uB, uIor, uDark;
+uniform int uModel, uDebug;
+vec2 lo, hi;
+vec4 Sc(vec2 c){ return S(uTex, clamp(c, lo, hi) + uRect.xy); }
+vec3 turbo(float x){
+  x = clamp(x, 0.0, 1.0);
+  const vec4 kR = vec4(0.13572138, 4.61539260, -42.66032258, 132.13108234);
+  const vec4 kG = vec4(0.09140261, 2.19418839, 4.84296658, -14.18503333);
+  const vec4 kB = vec4(0.10667330, 12.64194608, -60.58204836, 110.36276771);
+  const vec2 kR2 = vec2(-152.94239396, 59.28637943);
+  const vec2 kG2 = vec2(4.27729857, 2.82956604);
+  const vec2 kB2 = vec2(-89.90310912, 27.34824973);
+  vec4 v4 = vec4(1.0, x, x * x, x * x * x); vec2 v2 = v4.zw * v4.z;
+  return vec3(dot(v4, kR) + dot(v2, kR2), dot(v4, kG) + dot(v2, kG2), dot(v4, kB) + dot(v2, kB2));
+}
+vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
+void main(){
+  vec2 uSize = uRect.zw;
+  vec2 fc = tl() - uRect.xy;
+  lo = vec2(0.5 - uPad); hi = uSize - 0.5 + uPad;
+
+  // ---- identical to LIQUID_GLASS_AGSL ----
+  vec2 halfSize = max(uSize * 0.5, vec2(1.0));
+  float r = min(uCorner, min(halfSize.x, halfSize.y));
+  vec2 p = fc - halfSize;
+  float dist = sdRoundBox(p, halfSize, r);
+  float inset = max(-dist, 0.0);
+  vec2 e = vec2(1.0, 0.0);
+  float gx = sdRoundBox(p + e.xy, halfSize, r) - sdRoundBox(p - e.xy, halfSize, r);
+  float gy = sdRoundBox(p + e.yx, halfSize, r) - sdRoundBox(p - e.yx, halfSize, r);
+  vec2 grad = vec2(gx, gy);
+  vec2 nrm = grad / max(length(grad), 0.0001);
+
+  vec3 col; float a = 1.0; float lens = 0.0; float rim = 0.0;
+  vec2 offG = vec2(0.0), offR = vec2(0.0), offB = vec2(0.0);
+  vec3 N3 = vec3(nrm * 0.5 + 0.5, 0.5);
+
+  if (uModel == 0) {
+    float bevelT = clamp(1.0 - (inset / max(uBevel, 1.0)), 0.0, 1.0);
+    float curvature = bevelT * bevelT * (3.0 - 2.0 * bevelT);
+    float centerDoming = clamp(1.0 - (inset / max(min(halfSize.x, halfSize.y), 1.0)), 0.0, 1.0) * 0.12;
+    lens = curvature + centerDoming;
+    offG = -nrm * (lens * uRefr * uRefrOn);
+    float disp = (0.08 + curvature * 1.25) * uDisp * uDispOn;
+    offR = offG + nrm * disp; offB = offG - nrm * disp;
+    vec4 cg = Sc(fc + offG);
+    col = vec3(Sc(fc + offR).r, cg.g, Sc(fc + offB).b); a = cg.a;
+    float lightAlignment = clamp(dot(nrm, vec2(-0.55, -0.83)), 0.0, 1.0);
+    rim = pow(bevelT, 1.85) * (0.14 + 0.12 * lightAlignment);
+    col = clamp(col + vec3(rim * uRimOn), 0.0, 1.0);
+  } else {
+    // ---- proposed: height field + Snell + spectral dispersion + Schlick ----
+    float t = clamp(inset / max(uBevel, 1.0), 0.0, 1.0);
+    float u = 1.0 - t;
+    float base = max(1.0 - u * u * u * u, 1e-4);
+    float slope = min(u * u * u * pow(base, -0.75), 4.0) * 0.6;     // d/dd of squircle edge (1-(1-t)^4)^(1/4)
+    vec3 N = normalize(vec3(nrm * slope, 1.0));
+    N3 = N * 0.5 + 0.5;
+    float thick = uRefr * 1.6 * uRefrOn;
+    vec3 I = vec3(0.0, 0.0, -1.0);
+    float lam[6] = float[6](0.44, 0.48, 0.52, 0.56, 0.60, 0.64);
+    vec3 Wt[6] = vec3[6](vec3(0.0, 0.0, 0.45), vec3(0.0, 0.15, 0.45), vec3(0.0, 0.45, 0.10), vec3(0.15, 0.40, 0.0), vec3(0.40, 0.0, 0.0), vec3(0.45, 0.0, 0.0));
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < 6; i++) {
+      float n = uDispOn > 0.5 ? uA + uB / (lam[i] * lam[i]) : uIor;
+      vec3 T = refract(I, N, 1.0 / n);
+      vec2 off = T.xy / max(-T.z, 0.25) * thick;
+      if (i == 0) offB = off;
+      if (i == 5) offR = off;
+      acc += Sc(fc + off).rgb * Wt[i];
+    }
+    vec3 Tg = refract(I, N, 1.0 / uIor);
+    offG = Tg.xy / max(-Tg.z, 0.25) * thick;
+    lens = length(offG) / max(uRefr, 1e-3);
+    float F0 = pow((uIor - 1.0) / (uIor + 1.0), 2.0);
+    float F = F0 + (1.0 - F0) * pow(1.0 - clamp(N.z, 0.0, 1.0), 5.0);
+    vec3 R = reflect(I, N);
+    float up = dot(normalize(R.xy + 1e-5), normalize(vec2(-0.55, -0.83)));
+    vec3 env = mix(vec3(uDark > 0.5 ? 0.30 : 0.70), vec3(1.0), 0.5 + 0.5 * up);
+    vec3 L = normalize(vec3(-0.55, -0.83, 0.9));
+    vec3 Hh = normalize(L + vec3(0.0, 0.0, 1.0));
+    float spec = pow(max(dot(N, Hh), 0.0), 90.0) * 0.8;
+    rim = F;
+    col = uRimOn > 0.5 ? acc * (1.0 - F) + env * F + spec : acc;
+    col = clamp(col, 0.0, 1.0);
+  }
+
+  if (uDebug == 1) {
+    vec3 c = dist < 0.0 ? vec3(0.25, 0.55, 1.0) : vec3(1.0, 0.6, 0.25);
+    c *= 0.72 + 0.28 * cos(dist * 0.9);
+    c = mix(c, vec3(1.0), 1.0 - smoothstep(0.0, 1.5, abs(dist)));
+    c = mix(c, vec3(1.0, 0.9, 0.1), 1.0 - smoothstep(0.0, 1.2, abs(inset - uBevel)));
+    o = vec4(c, 1.0); return;
+  }
+  if (uDebug == 2) { o = vec4(N3, 1.0); return; }
+  if (uDebug == 3) { o = vec4(turbo(lens / 1.15), 1.0); return; }
+  if (uDebug == 4) { float m = length(offG) / max(uRefr, 0.5); o = vec4(hsv(atan(offG.y, offG.x) / 6.2831853 + 0.5, 0.85, clamp(m, 0.0, 1.0)), 1.0); return; }
+  if (uDebug == 5) { o = vec4(turbo(length(offR - offB) / (2.7 * max(uDisp, 0.5))), 1.0); return; }
+  if (uDebug == 6) { o = vec4(turbo(rim / (uModel == 0 ? 0.26 : 0.5)), 1.0); return; }
+  o = vec4(col, a);
+}`;
+const FS_COMP = `
+uniform sampler2D uBack, uFx; uniform vec4 uRect; uniform float uShapeR, uFxOn;
+void main(){
+  vec2 q = tl();
+  vec4 b = S(uBack, q);
+  vec2 p = q - uRect.xy - uRect.zw * 0.5;
+  float d = sdRoundBox(p, uRect.zw * 0.5, uShapeR);
+  float a = clamp(0.5 - d, 0.0, 1.0) * uFxOn;
+  o = vec4(mix(b.rgb, S(uFx, q).rgb, a), 1.0);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function program(fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, HEAD + fs));
+  gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  p.u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); p.u[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, info.name); }
+  return p;
+}
+let P;
+try { P = { sat: program(FS_SAT), blur: program(FS_BLUR), lens: program(FS_LENS), comp: program(FS_COMP) }; }
+catch (err) { stage.innerHTML = '<pre style="color:#fff;padding:16px;white-space:pre-wrap">' + err.message + '</pre>'; console.error(err); return; }
+
+const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+function tex() {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+const T = { back: tex(), A: tex(), B: tex(), C: tex(), D: tex() };
+const FB = {};
+function allocTargets() {
+  for (const k of ['A', 'B', 'C', 'D']) {
+    gl.bindTexture(gl.TEXTURE_2D, T[k]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    FB[k] = FB[k] || gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, FB[k]);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T[k], 0);
+    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+function uploadBack() {
+  gl.bindTexture(gl.TEXTURE_2D, T.back); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, backCanvas);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+}
+function run(p, uni, target, sc) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target ? FB[target] : null); gl.viewport(0, 0, W, H);
+  if (sc) { gl.enable(gl.SCISSOR_TEST); gl.scissor(sc[0], sc[1], sc[2], sc[3]); } else gl.disable(gl.SCISSOR_TEST);
+  gl.useProgram(p); let unit = 0;
+  const all = { uRes: [W, H], ...uni };
+  for (const [k, v] of Object.entries(all)) {
+    const loc = p.u[k]; if (loc == null) continue;
+    if (v instanceof WebGLTexture) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v); gl.uniform1i(loc, unit++); }
+    else if (v && v.i !== undefined) gl.uniform1i(loc, v.i);
+    else if (Array.isArray(v)) gl['uniform' + v.length + 'fv'](loc, v);
+    else gl.uniform1f(loc, v);
+  }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+/* ---------------- geometry helpers ---------------- */
+function glassCss() {
+  const w = Math.min(S.w, CW - 8), h = Math.min(S.h, CH - 8);
+  return { x: S.cx - w / 2, y: S.cy - h / 2, w, h };
+}
+function keepInside() {
+  const g = { w: Math.min(S.w, CW - 8), h: Math.min(S.h, CH - 8) };
+  S.cx = clamp(S.cx, g.w / 2 + 4, CW - g.w / 2 - 4); S.cy = clamp(S.cy, g.h / 2 + 4, CH - g.h / 2 - 4);
+}
+const shapeRadius = g => S.shape === 'pill' ? Math.min(g.w, g.h) / 2 : Math.min(28, Math.min(g.w, g.h) / 2);
+const hintRadius = g => Math.min(S.hint, Math.min(g.w, g.h) / 2);
+const sigma = r => r > 0 ? 0.57735 * r + 0.5 : 0;
+
+/* ---------------- render ---------------- */
+const DEBUG_ID = { final: 0, raw: 0, sat: 0, blur: 0, sdf: 1, normal: 2, lens: 3, vec: 4, disp: 5, rim: 6 };
+const DEBUG_TEXT = {
+  raw: 'Layer 0을 글래스 bounds만큼 잘라 그린 원본. Android에서는 이 영역만 RenderEffect의 입력이 됩니다.',
+  sat: 'ColorMatrix.setSaturation (+ Dark gain). 휘도 가중치 0.213 / 0.715 / 0.072.',
+  blur: 'Gaussian blur 이후. 패딩 샘플링이 OFF면 가장자리가 CLAMP로 번지는(edge smear) 것을 확인하세요.',
+  sdf: '파랑 = 내부, 주황 = 외부, 흰 선 = SDF 0 등고선, 노란 선 = bevel 경계(inset = bevelWidth). 점선: 실제 클립 shape(흰) vs 셰이더 코너(분홍).',
+  normal: '현재: SDF 중앙차분 2D 법선 (R=x, G=y). 제안: 높이장에서 만든 3D 법선 (B = z, 중앙은 위를 향함).',
+  lens: 'lensPower (turbo). 현재: smoothstep(bevel) + 0.12·dome. 제안: |Snell 변위| / refraction.',
+  vec: '굴절 변위 벡터. 색상 = 방향, 밝기 = 크기. 모두 안쪽(볼록렌즈 = 확대)으로 향합니다.',
+  disp: '|offR − offB| 분산 크기. 현재 모델은 중앙에도 0.08 바닥값이 남고, 제안 모델은 굴절이 없는 곳에서 0.',
+  rim: '가장자리 밝기 항. 현재: pow(bevelT,1.85)·(0.14+0.12·light) 가산. 제안: Schlick F (투과는 1−F로 감소).',
+};
+let raf = 0;
+function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); }
+
+function render() {
+  if (S.cx == null) { S.cx = CW / 2; S.cy = CH / 2; }
+  const tok = TOK[S.theme], liquid = S.material === 'liquid', g = glassCss();
+  const rx = Math.round(g.x * DPR), ry = Math.round(g.y * DPR), rw = Math.round(g.w * DPR), rh = Math.round(g.h * DPR);
+  const blurDp = S.on.blur ? (liquid ? S.liquidBlur : S.blur) : 0;
+  const sig = sigma(blurDp * DPR);
+  const padPx = S.pad ? Math.ceil(sig * 3 + (liquid ? S.refr * 2 : 0) * DPR + 2) : 0;
+  const x0 = clamp(rx - padPx, 0, W), y0 = clamp(ry - padPx, 0, H), x1 = clamp(rx + rw + padPx, 0, W), y1 = clamp(ry + rh + padPx, 0, H);
+  const sc = [x0, H - y1, x1 - x0, y1 - y0];
+  const cl = [x0 + .5, y0 + .5, x1 - .5, y1 - .5];
+
+  run(P.sat, { uTex: T.back, uSat: S.on.sat ? (liquid ? tok.lsat : tok.sat) : 1, uGain: S.on.sat && !liquid ? tok.gain : 1 }, 'A', sc);
+  run(P.blur, { uTex: T.A, uDir: [1, 0], uSigma: sig, uClamp: cl }, 'B', sc);
+  run(P.blur, { uTex: T.B, uDir: [0, 1], uSigma: sig, uClamp: cl }, 'C', sc);
+
+  let fx = T.C;
+  if (liquid) {
+    const ior = S.ior, V = S.abbe;
+    const Bc = ((ior - 1) / V) / (1 / .486 ** 2 - 1 / .656 ** 2), Ac = ior - Bc / .589 ** 2;
+    run(P.lens, {
+      uTex: T.C, uRect: [rx, ry, rw, rh], uCorner: hintRadius(g) * DPR, uBevel: S.bevel * DPR, uDisp: S.disp * DPR, uRefr: S.refr * DPR,
+      uPad: padPx, uRefrOn: S.on.refraction ? 1 : 0, uDispOn: S.on.dispersion ? 1 : 0, uRimOn: S.on.shaderRim ? 1 : 0,
+      uA: Ac, uB: Bc, uIor: ior, uDark: S.theme === 'dark' ? 1 : 0,
+      uModel: { i: S.model === 'proposed' ? 1 : 0 }, uDebug: { i: DEBUG_ID[S.debug] },
+    }, 'D', sc);
+    fx = T.D;
+  }
+  if (S.debug === 'raw') fx = T.back; else if (S.debug === 'sat') fx = T.A; else if (S.debug === 'blur') fx = T.C;
+  const fxOn = (S.on.snapshot && S.alphaMul > .02) || S.debug !== 'final' ? 1 : 0;
+  run(P.comp, { uBack: T.back, uFx: fx, uRect: [rx, ry, rw, rh], uShapeR: shapeRadius(g) * DPR, uFxOn: fxOn }, null, null);
+
+  drawOverlay(g, tok, liquid);
+  drawZoom();
+  const lg = $('#dbgLegend');
+  if (S.debug !== 'final') { lg.style.display = 'block'; lg.textContent = DEBUG_TEXT[S.debug]; } else lg.style.display = 'none';
+}
+
+/* ---------------- Canvas overlay (Compose draw ops) ---------------- */
+let grainPattern = null;
+function grain() {
+  if (grainPattern) return grainPattern;
+  const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); const img = x.createImageData(96, 96);
+  let s = 0x0A0A; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let i = 0; i < 96 * 96; i++) { const v = (rnd() * 256) | 0; img.data.set([v, v, v, 255], i * 4); }
+  x.putImageData(img, 0, 0); grainPattern = ov.createPattern(c, 'repeat'); return grainPattern;
+}
+function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, Math.max(w, 0), Math.max(h, 0), Math.max(0, Math.min(r, w / 2, h / 2))); }
+const rgba = (a, al) => `rgba(${a[0]},${a[1]},${a[2]},${al})`;
+
+function drawOverlay(g, tok, liquid) {
+  const c = ov; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const am = clamp(S.alphaMul, 0, 1), sr = shapeRadius(g), dark = S.theme === 'dark';
+  const { x, y, w, h } = g;
+
+  if (S.debug !== 'final') {
+    c.setLineDash([5, 4]); c.lineWidth = 1.2;
+    c.strokeStyle = '#ffffff'; rr(c, x, y, w, h, sr); c.stroke();
+    c.strokeStyle = '#ff4fd8'; rr(c, x + 1.5, y + 1.5, w - 3, h - 3, hintRadius(g) - 1.5); c.stroke();
+    c.setLineDash([]); return;
+  }
+
+  // dual shadow (drawBehind, before clip) – hidden under the opaque backdrop snapshot
+  if (S.on.shadow && am > .02) {
+    c.save();
+    if (S.on.snapshot) { c.beginPath(); c.rect(0, 0, CW, CH); c.roundRect(x, y, w, h, sr); c.clip('evenodd'); }
+    const elev = 6;
+    [[elev * 3, elev, .08], [elev, elev * .4, .14]].forEach(([r, oy, al]) => {
+      c.filter = `blur(${sigma(r)}px)`; c.fillStyle = `rgba(0,0,0,${al * am})`; rr(c, x, y + oy, w, h, sr); c.fill();
+    });
+    c.restore(); c.filter = 'none';
+  }
+
+  c.save(); rr(c, x, y, w, h, sr); c.clip();
+  if (S.on.tint) { const t = liquid ? tok.liquid : tok.frosted; c.fillStyle = rgba(t, t[3] * am); c.fillRect(x, y, w, h); }
+  if (!liquid && S.on.grain && tok.noise > 0) {
+    const pat = grain(); pat.setTransform(new DOMMatrix().translate(x, y).scale(1 / DPR));
+    c.globalAlpha = tok.noise * am; c.fillStyle = pat; c.fillRect(x, y, w, h); c.globalAlpha = 1;
+  }
+  if (liquid && am > .05) {
+    const rad = hintRadius(g), k = am * (dark ? .62 : 1);
+    if (S.on.rings) {
+      for (let i = 0; i < 5; i++) {
+        const t = i / 5, ins = 7.5 * t * .65, al = clamp(.42 * (1 - t) * (1 - t) * k, 0, .48);
+        if (w - ins * 2 > 2 && h - ins * 2 > 2) { c.strokeStyle = `rgba(255,255,255,${al})`; c.lineWidth = 1.9; rr(c, x + ins, y + ins, w - ins * 2, h - ins * 2, Math.max(rad - ins, 1)); c.stroke(); }
+      }
+    }
+    if (S.on.catchlight) {
+      const gr = c.createLinearGradient(0, y, 0, y + h * .46);
+      gr.addColorStop(0, `rgba(255,255,255,${(dark ? .22 : .34) * am})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = gr; rr(c, x + 1, y + 1, w - 2, h * .46, rad); c.fill();
+    }
+    if (S.on.bounce) {
+      const bi = 1.5, gr = c.createLinearGradient(0, y + h * .62, 0, y + h);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, `rgba(255,255,255,${(dark ? .14 : .22) * am})`);
+      c.strokeStyle = gr; c.lineWidth = 1.1; rr(c, x + bi, y + bi, w - bi * 2, h - bi * 2, Math.max(rad - bi, 1)); c.stroke();
+    }
+    if (S.on.prism) {
+      const da = Math.min(.18 * am, .38), sh = Math.min(1.05, 2.8);
+      c.lineWidth = 1;
+      c.strokeStyle = `rgba(89,230,255,${da})`; rr(c, x + sh, y + sh * .5, Math.max(w - sh * 2, 1), Math.max(h - sh, 1), Math.max(rad - sh, 1)); c.stroke();
+      c.strokeStyle = `rgba(255,102,204,${da})`; rr(c, x + sh * .4, y + sh, Math.max(w - sh, 1), Math.max(h - sh * 2, 1), Math.max(rad - sh, 1)); c.stroke();
+    }
+  }
+  c.restore();
+
+  if (S.on.stroke && am > .05) {
+    const gr = c.createLinearGradient(x, y, x + w, y + h);
+    gr.addColorStop(0, `rgba(255,255,255,${tok.s0 * am})`); gr.addColorStop(1, `rgba(255,255,255,${tok.s1 * am})`);
+    c.strokeStyle = gr; c.lineWidth = 1; rr(c, x + .5, y + .5, w - 1, h - 1, sr - .5); c.stroke();
+  }
+  if (S.on.content) {
+    c.fillStyle = tok.text; c.font = '650 17px "Pretendard","Segoe UI",system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(liquid ? 'LiquidGlass' : 'Glass', x + w / 2, y + h / 2); c.textAlign = 'start';
+  }
+}
+
+/* ---------------- magnifier ---------------- */
+function drawZoom() {
+  const g = glassCss();
+  const p = S.hover || { x: g.x + 6, y: g.y + g.h * .3 };
+  const span = 216 / 5, sx = (p.x - span / 2) * DPR, sy = (p.y - span / 2) * DPR, sw = span * DPR;
+  zx.imageSmoothingEnabled = false; zx.fillStyle = '#000'; zx.fillRect(0, 0, zc.width, zc.height);
+  zx.drawImage(glc, sx, sy, sw, sw, 0, 0, zc.width, zc.height);
+  zx.drawImage(ovc, sx, sy, sw, sw, 0, 0, zc.width, zc.height);
+  $('#zoomCap').textContent = `돋보기 5× @ (${Math.round(p.x)}, ${Math.round(p.y)})` + (S.hover ? '' : ' · 스테이지에 마우스를 올려보세요');
+}
+
+/* ---------------- interaction ---------------- */
+let drag = null;
+stage.addEventListener('pointerdown', e => {
+  const r = stage.getBoundingClientRect(); drag = { ox: e.clientX - r.left - S.cx, oy: e.clientY - r.top - S.cy };
+  stage.setPointerCapture(e.pointerId); stage.classList.add('drag');
+});
+stage.addEventListener('pointermove', e => {
+  const r = stage.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  S.hover = { x: px, y: py };
+  if (drag) { S.cx = px - drag.ox; S.cy = py - drag.oy; S.moved = true; keepInside(); }
+  schedule();
+});
+stage.addEventListener('pointerup', () => { drag = null; stage.classList.remove('drag'); });
+stage.addEventListener('pointerleave', () => { if (!drag) { S.hover = null; schedule(); } });
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  CW = stage.clientWidth; CH = stage.clientHeight; W = Math.round(CW * DPR); H = Math.round(CH * DPR);
+  glc.width = ovc.width = W; glc.height = ovc.height = H;
+  if (S.cx == null || !S.moved) { S.cx = CW / 2; S.cy = CH / 2; }
+  keepInside();
+  allocTargets(); drawBackdrop();
+}
+new ResizeObserver(() => resize()).observe(stage);
+
+buildSliders(); buildLayers(); syncDebugOptions();
+
+/* ---------------- AGSL code walkthrough ---------------- */
+const AGSL = `uniform shader content;
+uniform float2 uSize;
+uniform float uCornerRadius;
+uniform float uBevelPx;
+uniform float uDispersionPx;
+uniform float uRefractionPx;
+
+float sdRoundBox(float2 p, float2 b, float r) {
+    float2 q = abs(p) - b + r;
+    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+}
+
+half4 main(float2 fragCoord) {
+    float2 halfSize = max(uSize * 0.5, float2(1.0));
+    float r = min(uCornerRadius, min(halfSize.x, halfSize.y));
+    float2 p = fragCoord - halfSize;
+
+    float dist = sdRoundBox(p, halfSize, r);
+    float inset = max(-dist, 0.0);
+
+    float2 eps = float2(1.0, 0.0);
+    float gx = sdRoundBox(p + eps.xy, halfSize, r) - sdRoundBox(p - eps.xy, halfSize, r);
+    float gy = sdRoundBox(p + eps.yx, halfSize, r) - sdRoundBox(p - eps.yx, halfSize, r);
+    float2 grad = float2(gx, gy);
+    float gradLen = max(length(grad), 0.0001);
+    float2 normal = grad / gradLen;
+
+    float bevelT = clamp(1.0 - (inset / max(uBevelPx, 1.0)), 0.0, 1.0);
+    float curvature = bevelT * bevelT * (3.0 - 2.0 * bevelT);
+    float centerDoming = clamp(1.0 - (inset / max(min(halfSize.x, halfSize.y), 1.0)), 0.0, 1.0) * 0.12;
+    float lensPower = curvature + centerDoming;
+
+    float2 refracted = fragCoord - normal * (lensPower * uRefractionPx);
+    float disp = (0.08 + curvature * 1.25) * uDispersionPx;
+    float2 dispOffset = normal * disp;
+
+    float2 cR = clamp(refracted + dispOffset, float2(0.0), uSize - float2(1.0));
+    float2 cG = clamp(refracted, float2(0.0), uSize - float2(1.0));
+    float2 cB = clamp(refracted - dispOffset, float2(0.0), uSize - float2(1.0));
+
+    half rCh = content.eval(cR).r;
+    half gCh = content.eval(cG).g;
+    half bCh = content.eval(cB).b;
+    half aCh = content.eval(cG).a;
+
+    half3 rgb = half3(rCh, gCh, bCh);
+    float lightAlignment = clamp(dot(normal, float2(-0.55, -0.83)), 0.0, 1.0);
+    half fresnel = half(pow(bevelT, 1.85) * (0.14 + 0.12 * lightAlignment));
+    rgb = clamp(rgb + half3(fresnel), half3(0.0), half3(1.0));
+    return half4(rgb, aCh);
+}`;
+const STEPS = [
+  { n: 1, t: '유니폼 = 토큰', lines: [1, 6], dbg: 'final', p: 'Kotlin에서 매 크기 변경마다 setFloatUniform. 값은 AuraGlass 토큰(bevel 11dp, refraction 7.5dp, dispersion 1.45dp × dispersionBoost)을 px로 변환한 것.', f: 'uCornerRadius = min(cornerRadiusHint, minSide/2)   // shape가 아니라 hint!' },
+  { n: 2, t: 'SDF: 둥근 사각형까지의 부호 거리', lines: [8, 19], dbg: 'sdf', p: '형상을 해석적으로 표현. 내부는 음수, 외부는 양수. inset = 가장자리로부터 안쪽 거리.', f: 'd(p) = |max(q,0)| + min(max(qx,qy),0) − r,  q = |p| − b + r' },
+  { n: 3, t: '법선: SDF 기울기의 중앙차분', lines: [21, 26], dbg: 'normal', p: '±1px 차분으로 ∇d를 구해 정규화. 바깥을 향하는 2D 단위 벡터. 내부 전체에서 “가장 가까운 가장자리” 방향을 가리킴(중심선에서 방향이 뒤집힘).', f: 'n = normalize(d(p+εx) − d(p−εx), d(p+εy) − d(p−εy))' },
+  { n: 4, t: '렌즈 프로파일 (bevel smoothstep + 중앙 돔)', lines: [28, 31], dbg: 'lens', p: '가장자리 bevel 폭 안에서 0→1로 오르는 smoothstep, 여기에 중앙 쪽 약한 돔(최대 0.12)을 더함. 물리적 높이장의 “기울기”가 아니라 변위 크기를 직접 정의한 것.', f: 'bevelT = 1 − inset/bevel\ncurv = 3t² − 2t³\nlensPower = curv + 0.12·(1 − inset/minHalf)' },
+  { n: 5, t: '굴절: 법선 반대(안쪽)로 샘플 좌표 이동', lines: [33, 33], dbg: 'vec', p: '가장자리 픽셀이 더 안쪽 콘텐츠를 보여줌 → 볼록렌즈처럼 압축·확대. Snell/IOR 없이 선형 변위.', f: 'uv\' = uv − n · lensPower · refraction' },
+  { n: 6, t: '색수차: R/G/B 3-tap 분리', lines: [34, 44], dbg: 'disp', p: 'R은 바깥(+n), B는 안쪽(−n)으로 더 이동 → 파랑이 더 많이 굴절(정상 분산과 같은 부호). 0.08 바닥값 때문에 bevel 밖 평평한 중앙에도 분리가 남음. 좌표는 [0, size−1]로 clamp → bounds 밖은 볼 수 없음.', f: 'disp = (0.08 + 1.25·curv) · dispersion\nR ← uv\' + n·disp,  G ← uv\',  B ← uv\' − n·disp' },
+  { n: 7, t: '림 라이트 (“Fresnel”)', lines: [47, 49], dbg: 'rim', p: '좌상단 광원과 법선이 정렬된 bevel 영역에 흰색을 더함. 실제 Fresnel(시야각 반사율, 투과 감소)이 아닌 가산 림 라이트.', f: 'rgb += pow(bevelT,1.85) · (0.14 + 0.12·max(n·L, 0))' },
+];
+function buildAgsl() {
+  const pre = $('#agslCode');
+  pre.innerHTML = AGSL.split('\n').map((l, i) => `<span class="ln" data-l="${i + 1}">${String(i + 1).padStart(2, ' ')}  ${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`).join('');
+  const box = $('#agslSteps');
+  box.innerHTML = STEPS.map(s => `<div class="step" data-n="${s.n}"><div class="h"><i>${s.n}</i>${s.t}</div><p>${s.p}</p><code class="f">${s.f.replace(/</g, '&lt;')}</code></div>`).join('');
+  box.addEventListener('click', e => {
+    const el = e.target.closest('.step'); if (!el) return;
+    const s = STEPS[+el.dataset.n - 1];
+    $$('.step', box).forEach(x => x.classList.toggle('on', x === el));
+    $$('.ln', pre).forEach(x => { const l = +x.dataset.l; x.classList.toggle('hl', l >= s.lines[0] && l <= s.lines[1]); });
+    const first = $(`.ln[data-l="${s.lines[0]}"]`, pre); pre.scrollTo({ top: first.offsetTop - 40, behavior: 'smooth' });
+    if (S.material !== 'liquid') { S.material = 'liquid'; setSeg('segMat', 'liquid'); buildSliders(); buildLayers(); syncDebugOptions(); }
+    S.debug = s.dbg; $('#debug').value = s.dbg; schedule();
+  });
+}
+buildAgsl();
+
+/* ---------------- profile charts ---------------- */
+function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function currentAt(x) {
+  const bt = clamp(1 - x / 11, 0, 1), cv = bt * bt * (3 - 2 * bt), dome = clamp(1 - x / 32, 0, 1) * .12, L = (cv + dome) * 7.5, d = (.08 + cv * 1.25) * 1.45;
+  return { G: L, R: L - d, B: L + d, rim: Math.pow(bt, 1.85) * .26, rings: ringsAt(x) };
+}
+function ringsAt(x) { let s = 0; for (let i = 0; i < 5; i++) { const t = i / 5, ins = 7.5 * t * .65, al = Math.min(.42 * (1 - t) ** 2, .48); if (Math.abs(x - ins) <= .95) s = 1 - (1 - s) * (1 - al); } return s; }
+function proposedAt(x, ior = 1.5, V = 6) {
+  const t = clamp(x / 11, 0, 1), u = 1 - t, base = Math.max(1 - u ** 4, 1e-4), slope = Math.min(u ** 3 * base ** -.75, 4) * .6;
+  const nl = Math.hypot(slope, 1), nx = slope / nl, nz = 1 / nl, thick = 7.5 * 1.6;
+  const Bc = ((ior - 1) / V) / (1 / .486 ** 2 - 1 / .656 ** 2), Ac = ior - Bc / .589 ** 2;
+  const off = n => { const eta = 1 / n, ci = nz, k = 1 - eta * eta * (1 - ci * ci); const c = eta * ci - Math.sqrt(k); const Tx = c * nx, Tz = -eta + c * nz; return -Tx / Math.max(-Tz, .25) * thick; };
+  const F0 = ((ior - 1) / (ior + 1)) ** 2, F = F0 + (1 - F0) * (1 - nz) ** 5;
+  return { G: off(ior), R: off(Ac + Bc / .64 ** 2), B: off(Ac + Bc / .44 ** 2), F };
+}
+function chart(canvas, series, yMax, yLabel) {
+  const dpr = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr; const c = canvas.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const L = 40, R = 10, Tp = 10, B = 28, pw = w - L - R, ph = h - Tp - B;
+  const X = v => L + v / 32 * pw, Y = v => Tp + ph - v / yMax * ph;
+  c.clearRect(0, 0, w, h); c.font = '11px system-ui,sans-serif'; c.fillStyle = css('--muted'); c.strokeStyle = css('--line'); c.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const v = yMax * i / 4; c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(L + pw, Y(v)); c.stroke(); c.fillText(v.toFixed(yMax < 2 ? 2 : 1), 4, Y(v) + 4); }
+  for (let v = 0; v <= 32; v += 8) { c.fillText(v + 'dp', X(v) - 10, h - 8); }
+  c.save(); c.setLineDash([3, 3]); c.strokeStyle = css('--muted'); c.beginPath(); c.moveTo(X(11), Tp); c.lineTo(X(11), Tp + ph); c.stroke(); c.restore();
+  c.fillText('bevel 11dp', X(11) + 4, Tp + 12); c.fillText(yLabel, L + pw - 100, Tp + 12);
+  for (const s of series) {
+    c.save(); c.strokeStyle = s.c; c.lineWidth = s.w || 2; if (s.dash) c.setLineDash([6, 4]);
+    c.beginPath(); for (let i = 0; i <= 320; i++) { const x = i / 10, v = s.f(x); i ? c.lineTo(X(x), Y(v)) : c.moveTo(X(x), Y(v)); } c.stroke(); c.restore();
+  }
+}
+function drawCharts() {
+  chart($('#chartRefr'), [
+    { c: '#e03131', f: x => currentAt(x).R }, { c: '#2f9e44', f: x => currentAt(x).G }, { c: '#1971c2', f: x => currentAt(x).B },
+    { c: '#e03131', dash: 1, f: x => proposedAt(x).R }, { c: '#2f9e44', dash: 1, f: x => proposedAt(x).G }, { c: '#1971c2', dash: 1, f: x => proposedAt(x).B },
+  ], 12, '안쪽 변위 (dp)');
+  chart($('#chartRim'), [
+    { c: '#7048e8', f: x => currentAt(x).rim }, { c: '#0c8599', w: 1.5, f: x => currentAt(x).rings }, { c: '#e8590c', dash: 1, f: x => proposedAt(x).F },
+  ], .6, '가산 밝기 / F');
+}
+drawCharts();
+new ResizeObserver(drawCharts).observe($('#chartRefr'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawCharts);
+
+/* ---------------- metaball SVG ---------------- */
+const NS = 'http://www.w3.org/2000/svg';
+const M = { merge: .55, gap: 34, view: 'final' };
+function drawMeta() {
+  const svg = $('#metaSvg'), H0 = 56, cy = 100, pillW = 190, total = pillW * 2 + M.gap, x0 = (560 - total) / 2;
+  const bx0 = x0 + pillW, w = M.gap, h = H0, top = cy - h / 2;
+  const waist = M.merge <= 0 ? 0 : clamp(.08 + .78 * M.merge, .08, .86), half = clamp(h * (1 - waist) * .5, 0, h * .45), flare = h * .06;
+  const path = `M ${bx0 - 2} ${top + flare} C ${bx0 + w * .35} ${top + half}, ${bx0 + w * .65} ${top + half}, ${bx0 + w + 2} ${top + flare} L ${bx0 + w + 2} ${top + h - flare} C ${bx0 + w * .65} ${top + h - half}, ${bx0 + w * .35} ${top + h - half}, ${bx0 - 2} ${top + h - flare} Z`;
+  const ar = h * .38 * M.merge, sd = 0.57735 * 4.5 + .5, show = M.merge > .02;
+  const thr = M.view === 'final' ? `<feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7.5"/>` : '';
+  const filt = M.view === 'raw' ? '' : 'filter="url(#mb)"';
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="mbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b3d91"/><stop offset=".5" stop-color="#ef476f"/><stop offset="1" stop-color="#ffd166"/></linearGradient>
+      <filter id="mb" filterUnits="userSpaceOnUse" x="${bx0}" y="${top}" width="${w}" height="${h}" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="${sd}"/>${thr}
+      </filter>
+      <clipPath id="mbc"><rect x="${bx0}" y="${top}" width="${w}" height="${h}"/></clipPath>
+    </defs>
+    <rect width="560" height="200" fill="url(#mbg)"/>
+    <text x="16" y="30" fill="rgba(255,255,255,.9)" font-size="13" font-family="system-ui">mergeProgress ${M.merge.toFixed(2)} · waist ${(waist * 100).toFixed(0)}% · σ ${sd.toFixed(2)}dp</text>
+    <rect x="${x0}" y="${top}" width="${pillW}" height="${h}" rx="${h / 2}" fill="rgba(255,255,255,.62)" stroke="rgba(255,255,255,.8)"/>
+    <rect x="${bx0 + w}" y="${top}" width="${pillW}" height="${h}" rx="${h / 2}" fill="rgba(255,255,255,.62)" stroke="rgba(255,255,255,.8)"/>
+    ${show ? `<g clip-path="url(#mbc)"><g ${filt} opacity="${M.view === 'raw' ? .68 * M.merge : .68 * M.merge}">
+      <path d="${path}" fill="#fff"/>
+      <circle cx="${bx0}" cy="${cy}" r="${ar}" fill="#fff"/><circle cx="${bx0 + w}" cy="${cy}" r="${ar}" fill="#fff"/>
+    </g></g>
+    <path d="M ${bx0} ${top + flare} C ${bx0 + w * .35} ${top + half}, ${bx0 + w * .65} ${top + half}, ${bx0 + w} ${top + flare}" fill="none" stroke="rgba(255,255,255,${.52 * M.merge})" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M ${bx0} ${top + h - flare} C ${bx0 + w * .35} ${top + h - half}, ${bx0 + w * .65} ${top + h - half}, ${bx0 + w} ${top + h - flare}" fill="none" stroke="rgba(255,255,255,${.26 * M.merge})" stroke-width="1" stroke-linecap="round"/>
+    <rect x="${bx0}" y="${top - 8}" width="${w}" height="${h + 16}" fill="none" stroke="rgba(255,255,255,.55)" stroke-dasharray="3 3"/>
+    <text x="${bx0 + w / 2}" y="${top + h + 24}" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11" font-family="system-ui">Canvas bounds</text>` : ''}
+  `;
+}
+$('#mm').addEventListener('input', e => { M.merge = +e.target.value; $('#mmV').textContent = M.merge.toFixed(2); drawMeta(); });
+$('#mg').addEventListener('input', e => { M.gap = +e.target.value; $('#mgV').textContent = M.gap; drawMeta(); });
+$('#segMeta').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#segMeta button').forEach(x => x.classList.toggle('on', x === b)); M.view = b.dataset.v; drawMeta(); });
+drawMeta();
+})();
+</script>
+</body>
+</html>

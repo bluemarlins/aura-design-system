@@ -19,12 +19,21 @@ tokens:
   - "colors.content.secondary"
   - "colors.border.subtle"
   - "colors.border.default"
-  - "colors.interaction.scrim"
+  - "colors.border.glassSpecular"
+  - "colors.surface.floatingGlass"
+  - "colors.brand.primary"
+  - "typography.headlineMedium"
   - "typography.titleLarge"
   - "typography.titleMedium"
+  - "typography.labelLarge"
   - "typography.labelMedium"
-  - "motion.pressInSpring"
-  - "motion.pressOutSpring"
+  - "elevation.level1"
+  - "elevation.level2"
+  - "motion.spatialSpring"
+  - "motion.adaptiveBarMorphSpring"
+  - "motion.floatingBarAppearSpec"
+  - "motion.floatingBarDisappearSpec"
+  - "motion.glassPressedScale"
   - "motion.stateChangeDurationMillis"
   - "motion.minPressDurationMillis"
 ---
@@ -51,9 +60,11 @@ Every screen needs a consistent place for its title, back navigation, and screen
 
 ### When NOT to Use & Alternatives
 
-- Multi-destination bottom switching -> use `AuraNavigationBar` (planned).
-- In-page section headers inside a scrollable body -> use `AuraText` typography tokens.
-- Floating bottom contextual toolbars / composer bars -> use dedicated floating bottom bar patterns.
+| Situation | Alternative | Reason |
+|---|---|---|
+| Multi-destination bottom switching | `AuraBottomIsland` (`AuraNavigationBar` is planned) | Destinations belong in the thumb zone, not the screen header |
+| In-page section headers inside a scrollable body | `AuraText` (`titleLarge` / `headlineSmall`) | A bar is screen chrome; a section title scrolls with its content |
+| Floating bottom contextual toolbar or composer | `AuraFloatingActionBar` | Task actions stay reachable above the keyboard |
 
 ### Context Rules
 
@@ -64,7 +75,7 @@ Every screen needs a consistent place for its title, back navigation, and screen
 - **`TBAR-RULE-002` (Slot Purity)**: Leading navigation and trailing utility slots MUST be populated with `AuraIconButton` (`Ghost` inside `FloatingCapsule`/`SurfaceDocked`, `Floating` inside `FloatingSplit`) or compact `AuraChipButton` (`Filter`/`Glass`/`Assist`) — never raw `Material3 IconButton` or oversized `AuraButton`s.
 - **`TBAR-RULE-003` (Underlap Scroll Scrim & Content Padding)**: Screens using floating bars MUST pass `AuraTopAppBar` total top clearance (status bar inset + floating outer margin + capsule height + optional chip ribbon) into content top padding so initial items align cleanly below the bar, while scrolled items glide visibly underneath.
 - **`TBAR-RULE-004` (Single-Screen Chrome Budget)**: Never stack two full floating bars vertically. When quick filtering belongs to the bar (e.g., My Finance `"Week | Month | Year"` or Catalog category strip), render an integrated `subContent` ribbon of `AuraChipButton`s spaced `8dp` below the capsule (collapsing gracefully under `CompactOnScroll` / `EnterAlways`).
-- **`TBAR-RULE-005` (Accessibility Contrast Guarantee)**: When `TranslucentGlass` is selected, text/icon contrast MUST hold `>= 4.5:1` / `>= 3:1` over scrolled high-variance photos by combining a subtle backdrop scrim (`color.interaction.scrim`) with an elevated frosted container tint; degrade automatically to `SolidElevated` under Reduced Transparency or unsupported GPU blur tiers.
+- **`TBAR-RULE-005` (Accessibility Contrast Guarantee)**: When `TranslucentGlass` is selected, text/icon contrast MUST hold `>= 4.5:1` / `>= 3:1` over scrolled high-variance photos by combining the frosted container tint with the top-edge legibility scrim that `FloatingGlassScaffold` draws behind floating chrome; degrade automatically to `SolidElevated` under Reduced Transparency or unsupported GPU blur tiers.
 
 ### Do / Don't
 
@@ -103,32 +114,34 @@ Every screen needs a consistent place for its title, back navigation, and screen
 
 ## 3. Variant, Size & Material Matrix
 
+No Quick Spec: the bar height is not fixed. It is `56dp`, drops to `48dp` on `ExtraSmall` and `UltraWide` windows, and is scroll-driven under `CompactOnScroll` and `AdaptiveFloating`, so no single value holds across the `SpecMeasurementTest` window profiles.
+
 ### Layout Styles (`AuraTopAppBarStyle`)
 
 1. **`FloatingCapsule`**
    - Continuous pill (`CircleShape` / `28dp` radius), `56dp` height (`48dp` compact), horizontal outer margin `16dp` (`Compact`) / `24dp` (`Expanded`), `8dp` clearance below `statusBars` inset.
    - Leading slot (`AuraIconButton`), center/start-aligned title (`typography.titleMedium` / `titleLarge`) + optional single-line subtitle (`typography.labelMedium`), trailing action cluster (`AuraIconButton` + optional 1 `AuraChipButton`).
 2. **`FloatingSplit`**
-   - Independent left island (Circular `AuraIconButton`, or compact Back + Title capsule) and right island (Floating `AuraIconButton` / `AuraChipButton` cluster), leaving the horizontal middle completely open to underlying artwork.
-   - Every standalone island enforces `>= 48dp` height and matching radius/elevation.
+   - Independent left island (Circular `AuraIconButton`, or compact Back + Title capsule with optional `subtitle`) and right island (Floating `AuraIconButton` / `AuraChipButton` cluster), leaving the horizontal middle completely open to underlying artwork. `centerTitle` does not apply: the title always lives in the leading island.
+   - Every island is at least the bar height (`56dp`, `48dp` compact) with matching radius/elevation.
 3. **`SurfaceDocked`**
    - Full-width flush surface anchored to the top viewport edge with `statusBarsPadding`, `56dp` content row, and `1dp` `border.subtle` bottom rule once scrolled (`scrollOffset > 0`).
 
 ### Surface Materiality (`AuraTopAppBarSurface`)
 
-- **`SolidElevated`**: `surface.floating` fill + `1dp` `border.subtle` hairline + `8dp` ambient shadow (`0dp` flat blend on `SurfaceDocked` when unscrolled). Default fallback across all API levels.
+- **`SolidElevated`**: `surface.floating` fill + `1dp` `border.subtle` hairline + `elevation.level1` shadow at rest, `elevation.level2` once scrolled (`0dp` flat blend on `SurfaceDocked` when unscrolled). Default fallback across all API levels.
 - **`TranslucentGlass` (`GlassStyle.FROSTED` / `GlassStyle.LIQUID`)**:
   - **Layer 0 -> Layer 1 -> Layer 2 Spatial Pass-Through:** Scrolls live Layer 0 canvas content directly behind the floating capsules through a progressive Layer 1 top edge scrim (`interaction.scrim`).
-  - **`GlassStyle.FROSTED`:** `28dp` uniform backdrop blur + `1.3x` saturation boost (API 31+), Light `White 72%` / Dark `#1E1E22 68%` tint, `1dp` diagonal specular stroke (`White 55% -> 8%`), dual shadow (`Y-offset 10dp, Blur 24dp, Alpha 15%`).
+  - **`GlassStyle.FROSTED`:** `AuraTheme.glass.blurRadius` (`26dp`) uniform backdrop blur + `1.3x` saturation boost (API 31+), Light `White 72%` / Dark `#1E1E22 68%` tint, `1dp` diagonal specular stroke (`White 55% -> 8%`), dual shadow (`Y-offset 10dp, Blur 24dp, Alpha 15%`).
   - **`GlassStyle.LIQUID`:** `8dp` convex edge bevel AGSL `RuntimeShader` refraction + `~1.2dp` chromatic dispersion + `6dp` Fresnel inner glow (`White 35%`) over a soft Safe-Zone blur (`>= 48dp` touch target on `40×40dp` Back & `42dp` grouped right action pill), plus viscous Metaball merging/splitting (`metaballSplitProgress`) and spring-driven Layer 3 **Morphing Popover** for `[More]`.
   - Falls back cleanly without crash on API levels without AGSL (`RuntimeShader`) or hardware backdrop blur.
 
 ### Scroll Behaviors (`AuraTopAppBarScrollBehavior`)
 
-- **`Pinned`**: Stays anchored at top while content scrolls underneath; transitions resting separation (`SolidElevated` border/shadow opacity and blur intensity) smoothly as `firstVisibleItemScrollOffset > 0`.
-- **`EnterAlways`**: Translates upward smoothly into negative offset (clipped safely below system status bar region or faded cleanly) on upward scroll, snapping right back into view on downward scroll.
-- **`CompactOnScroll`**: Starts expanded (`titleLarge`, optional rich subtitle or attached `subContent` `AuraChipButton` ribbon) and compresses smoothly toward a compact `48dp` capsule (`titleMedium`, condensed actions) as scroll progresses.
-- **`AdaptiveFloating`** *(One UI State-Driven Split-Pill Morphing)*:
+- **`Pinned`**: Stays anchored at top while content scrolls underneath. The title keeps its resting `titleLarge` and subtitle; only the separation strengthens with scroll (`SolidElevated` shadow `level1 -> level2`, `TranslucentGlass` shadow strength `40% -> 100%`).
+- **`EnterAlways`**: Same resting layout as `Pinned`, but follows scroll direction: while content moves up the whole bar (status-bar gap, capsule, and `subContent`) slides up out of view on `motion.floatingBarDisappearSpec()`, and the first move back down brings it back on `motion.floatingBarAppearSpec()`. Direction comes from a bound `AuraAdaptiveBarState` (`hideFraction`, with its `12dp` jitter slop) when one is provided or ambient; otherwise from the direction of `scrollFraction` changes. It never hides at `scrollFraction == 0` or while `isMenuOpen`.
+- **`CompactOnScroll`**: The only behavior that condenses the content: starts expanded (`titleLarge`, subtitle, attached `subContent` ribbon) and compresses toward a compact `48dp` capsule (`titleMedium`, subtitle hidden past `50%`, `subContent` hidden past `65%`) as scroll progresses.
+- **`AdaptiveFloating`** *(One UI State-Driven Split-Pill Morphing)*: owns its own docked -> floating-pod geometry, so `style` is ignored under this behavior (the bar is always the full-width docked header that morphs into circular pods):
   - **`DockedExpanded` (`Y == 0dp` or `maxScrollOffset < 160dp`)**: Full-width (`0dp` margin, `0dp` radius), flat background, expanded Viewing Area header (`headlineMedium`), flat Ghost buttons, blur off, elevation `0dp`.
   - **`CollapsingTransition` (`0dp < Y < 160dp`)**: Fades out the expanded title (`alpha 1 -> 0`) and collapses the title area (`height -> 0dp`), leaving the upper-center viewport completely open while leading (`navigationIcon`) and trailing (`actions`) `AuraIconButton` controls individually morph into circular floating glass pills (`CircleShape`), snapping at `50%` on release (`FAB-06`).
   - **`FloatingVisible` / `FloatingPinned` (`Y >= 160dp`, `ΔY < -12dp` or `isFocused || isMenuOpen`)**: Title remains hidden and center remains unobstructed; leading/trailing action buttons float as individual circular pods (`26dp` backdrop blur, `1.2x` saturation boost, `surface.floatingGlass`, `border.glassSpecular`, `elevation.level2`).
@@ -142,7 +155,7 @@ Every screen needs a consistent place for its title, back navigation, and screen
 
 1. **Scrolled / Elevated (`scrollFraction > 0f`)**: Stronger shadow/border definition (or frost blur in `TranslucentGlass`) and compacted header height under `CompactOnScroll`.
 2. **Collapsed / Hidden (`EnterAlways` hidden)**: Translated cleanly out of content lane while preserving layout stability; returns on minimal downward scroll delta.
-3. **Modal / Menu Open**: Associated overflow menu or sheet locks bar visibility (`Pinned`) and suppresses auto-collapse.
+3. **Modal / Menu Open**: While an overflow menu or sheet is open, pass `isMenuOpen = true` (or call `AuraAdaptiveBarState.updatePinnedFlags(isMenuOpen = true)` under `AdaptiveFloating`): the bar stays visible and `EnterAlways` does not hide it.
 4. **Resting (`scrollFraction == 0f`)**: Maximum transparency / minimal shadow weight so content canvas feels unified with the bar.
 
 ---
@@ -173,18 +186,19 @@ Every screen needs a consistent place for its title, back navigation, and screen
 
 | Profile | Width / Ratio Condition | Floating Geometry Adaptation |
 |---|---|---|
-| `ExtraSmall` | `sw < 360dp` | `FloatingCapsule` uses `12dp` horizontal margin, `48dp` capsule height, max `1` visible action + overflow `AuraIconButton`. Avoid `FloatingSplit` unless title is omitted (icon-only islands). |
+| `ExtraSmall` | `sw < 360dp` | `FloatingCapsule` uses `12dp` horizontal margin and `48dp` capsule height. Callers show at most `1` visible action plus an overflow `AuraIconButton` (the `actions` slot is caller-composed, so the bar does not truncate it). Avoid `FloatingSplit` unless title is omitted (icon-only islands). |
 | `Compact` | `360–599dp` | `FloatingCapsule` (`16dp` margin, `56dp` height) or `FloatingSplit` for media headers; max `2–3` actions. Sub-ribbon chips scroll horizontally (`LazyRow`). |
-| `Medium · Square` | `600–839dp`, `ratio < 1.35` | Constrain `FloatingCapsule` `maxWidth = 680.dp` (centered) or use `FloatingSplit` with `20dp` outer margins so the pill maintains sculptural proportions across a square foldable. |
+| `Medium · Square` | `600–839dp`, `ratio < 1.35` | Floating styles are capped at `640dp` (`TabletMaxFloatingWidth`) and centered, so the pill keeps sculptural proportions across a square foldable; `SurfaceDocked` stays full width. |
 | `Medium · UltraWide` | `ratio >= 2.1` | Switch to compact height (`48dp` capsule) and prefer `FloatingSplit` or `EnterAlways` scroll collapse so shallow vertical windows (`~350–420dp` tall) retain comfortable reading area. |
-| `Expanded` | `width >= 840dp` | Pane-aware integration with `AuraAdaptiveTwoPane`: avoid spanning a single floating pill across both panes; cap standalone bar at `AuraLayout.maxContentWidth` (`24dp` outer margin) or mount pane-local `FloatingSplit` islands. |
+| `Expanded` | `width >= 840dp` | Pane-aware integration with `AuraAdaptiveTwoPane`: avoid spanning a single floating pill across both panes; the floating bar is capped at `640dp` and centered (`24dp` outer margin), or mount pane-local `FloatingSplit` islands. |
 
 ---
 
 ## 8. Accessibility & Guardrails
 
 - **Heading Landmark**: Title node MUST expose `semantics { heading() }` so screen-reader navigation jumps straight to screen headings inside floating pills.
-- **Touch Bounds**: Both `FloatingCapsule` slot buttons and detached `FloatingSplit` islands enforce `>= 48dp × 48dp` hit targets; `FloatingSplit` maintains at least `16dp` unobstructed center clearance.
+- **Touch Bounds**: `FloatingCapsule` slot buttons, detached `FloatingSplit` islands, and each icon inside the `FloatingTopPillBar` grouped `[Search, Bookmark, More]` pill enforce `>= 48dp × 48dp` hit targets; `FloatingSplit` maintains at least `16dp` unobstructed center clearance.
+- **Labels**: the built-in `FloatingTopPillBar` controls read their descriptions from `strings: AuraTopAppBarStrings` (`back`, `search`, `bookmark`, `moreOptions`), so they can be localized.
 - **Focus Order**: Keyboard `Tab` traverses Leading Navigation -> Trailing Actions -> Optional Sub-ribbon `AuraChipButton`s -> Main Screen Content (skipping scrolled-underneath obscured items outside the visible viewport).
 - **Reduced Transparency & High Contrast**: Automatically bypasses translucent blur layers in favor of opaque `SolidElevated` surfaces (`>= 7:1` headline contrast when High Contrast is active).
 
@@ -244,6 +258,31 @@ fun FloatingTopPillBar(
     onBookmarkClick: (() -> Unit)? = null,
     moreMenuExpanded: Boolean = false,
     onMoreMenuExpandedChange: (Boolean) -> Unit = {},
+    strings: AuraTopAppBarStrings = AuraTopAppBarStrings(),
+)
+
+@Immutable
+data class AuraTopAppBarStrings(
+    val back: String = "Back",
+    val search: String = "Search",
+    val bookmark: String = "Bookmark",
+    val moreOptions: String = "More options",
+)
+
+data class AuraMoreMenuAction(
+    val id: String,
+    val label: String,
+)
+
+/** Layer 3 container-transform popover that morphs out of the `[More]` capsule. */
+@Composable
+fun MorphingMorePopover(
+    expanded: Boolean,
+    actions: List<AuraMoreMenuAction>,
+    onActionClick: (AuraMoreMenuAction) -> Unit,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    glassStyle: GlassStyle = GlassStyle.LIQUID,
 )
 
 @Composable
@@ -263,6 +302,7 @@ fun AuraTopAppBar(
     expandedTitle: String? = null,
     expandedSubtitle: String? = null,
     inlineExpandedTitle: Boolean = false,
+    isMenuOpen: Boolean = false,
 )
 ```
 <!-- API:ANDROID:END -->
@@ -280,7 +320,7 @@ public enum AuraTopAppBarSurface {
 }
 
 public enum AuraTopAppBarScrollBehavior {
-    case pinned, enterAlways, compactOnScroll
+    case pinned, enterAlways, compactOnScroll, adaptiveFloating
 }
 
 public struct AuraTopAppBar<NavigationIcon: View, Actions: View, SubContent: View>: View {
@@ -292,6 +332,7 @@ public struct AuraTopAppBar<NavigationIcon: View, Actions: View, SubContent: Vie
         scrollBehavior: AuraTopAppBarScrollBehavior = .pinned,
         scrollFraction: CGFloat = 0,
         centerTitle: Bool = false,
+        isMenuOpen: Bool = false,
         @ViewBuilder navigationIcon: () -> NavigationIcon,
         @ViewBuilder actions: () -> Actions,
         @ViewBuilder subContent: () -> SubContent
@@ -306,7 +347,7 @@ public struct AuraTopAppBar<NavigationIcon: View, Actions: View, SubContent: Vie
 ```ts
 export type AuraTopAppBarStyle = 'floatingCapsule' | 'floatingSplit' | 'surfaceDocked';
 export type AuraTopAppBarSurface = 'solidElevated' | 'translucentGlass';
-export type AuraTopAppBarScrollBehavior = 'pinned' | 'enterAlways' | 'compactOnScroll';
+export type AuraTopAppBarScrollBehavior = 'pinned' | 'enterAlways' | 'compactOnScroll' | 'adaptiveFloating';
 
 export interface AuraTopAppBarProps {
   title: string;
@@ -316,6 +357,7 @@ export interface AuraTopAppBarProps {
   scrollBehavior?: AuraTopAppBarScrollBehavior;
   scrollFraction?: number;
   centerTitle?: boolean;
+  isMenuOpen?: boolean;
   navigationIcon?: React.ReactNode;
   actions?: React.ReactNode;
   subContent?: React.ReactNode;

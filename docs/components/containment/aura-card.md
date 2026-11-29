@@ -80,7 +80,7 @@ tokens:
   ╭──────────────────╮      ╭──────────────────╮      ╭──────────────────╮      ╭──────────────────╮
   │ surface.default  │      │ surface.raised   │      │ surface.sunken   │      │ surface.floating │
   │ 1dp border.def.  │      │ 1dp border.subtle│      │ 1dp border.subtle│      │ 1dp border.subtle│
-  ╰──────────────────╯      │ + 4dp elevation  │      ╰──────────────────╯      │ 20dp corner rad. │
+  ╰──────────────────╯      │ + level2 shadow  │      ╰──────────────────╯      │ 24dp corner rad. │
                             ╰──────────────────╯                                ╰──────────────────╯
 ```
 
@@ -94,12 +94,26 @@ tokens:
 
 ## 3. Variant, Size & Material Matrix
 
+### Quick Spec
+
+<!-- QUICK-SPEC:BEGIN -->
+```yaml
+sizes:
+  Outlined:
+    root.cornerRadius: 16
+  Filled:
+    root.cornerRadius: 16
+  Glass:
+    root.cornerRadius: 24
+```
+<!-- QUICK-SPEC:END -->
+
 | Variant (`AuraCardVariant`) | Container Token | Border Token (`Default` -> `Selected`) | Elevation | Corner Radius |
 |---|---|---|---|---|
-| `Outlined` (default) | `surface.default` | `border.default` (`1dp`) -> `brand.primary` (`1.5dp`) | `0dp` | `16dp` |
-| `Elevated` | `surface.raised` | `border.subtle` (`1dp`) -> `brand.primary` (`1.5dp`) | `4dp` | `16dp` |
-| `Filled` | `surface.sunken` | `border.subtle` (`1dp`) -> `brand.primary` (`1.5dp`) | `0dp` | `16dp` |
-| `Glass` | `surface.floating` | `border.subtle` (`1dp`) -> `brand.primary` (`1.5dp`) | `2dp` | `20dp` |
+| `Outlined` (default) | `surface.default` | `border.default` (`1dp`) -> `brand.primary` (`1.5dp`) | `0dp` | `shapes.large` (`16dp`) |
+| `Elevated` | `surface.raised` | `border.subtle` (`1dp`) -> `brand.primary` (`1.5dp`) | `elevation.level2` (`6dp`) | `shapes.large` (`16dp`) |
+| `Filled` | `surface.sunken` | `border.subtle` (`1dp`) -> `brand.primary` (`1.5dp`) | `0dp` | `shapes.large` (`16dp`) |
+| `Glass` | `surface.floating` | `border.subtle` (`1dp`) -> `brand.primary` (`1.5dp`) | `elevation.level1` (`2dp`) | `shapes.extraLarge` (`24dp`) |
 
 | Padding (`AuraCardPadding`) | Value | Intended Use |
 |---|---|---|
@@ -114,7 +128,10 @@ tokens:
 
 ## 4. State Precedence & Behavior
 
-**State Precedence:** `Disabled` > `Pressed` (`onClick != null`) > `Selected` > `Default` (`Passive` when `onClick == null`).
+**State Precedence:** `Disabled` > `Pressed` (`onClick != null`) > `Focused` > `Hovered` > `Selected` > `Default` (`Passive` when `onClick == null`).
+
+- **Focused** (interactive cards): the border turns `border.focus` at `1.5dp`.
+- **Hovered** (interactive cards): `interaction.hoveredOverlay` composites over the container.
 
 ```mermaid
 stateDiagram-v2
@@ -134,9 +151,10 @@ stateDiagram-v2
 | Element | State | Light / Dark Semantic Token |
 |---|---|---|
 | Container Surface | `Default` | Mapped by `AuraCardVariant` (`surface.default` / `raised` / `sunken` / `floating`) |
-| Container Surface | `Selected` | `interaction.selectedContainer` blended gently or `surface.default` + `brand.primary` border (`Glass` stays `surface.floating`) |
+| Container Surface | `Selected` | `interaction.selectedContainer` at `36%` over the variant fill + `brand.primary` border (`Glass` keeps `surface.floating`, border only) |
 | Container Surface | `Disabled` | `AuraTheme.colors.interaction.disabledContainer` |
-| Press Overlay | `Pressed` (`onClick != null`) | `AuraTheme.colors.interaction.pressedOverlay` |
+| Press Overlay | `Pressed` / `Hovered` (`onClick != null`) | `interaction.pressedOverlay` / `interaction.hoveredOverlay` |
+| Border | `Focused` (`onClick != null`) | `border.focus` (`1.5dp`) |
 | Border | `Default` / `Selected` / `Disabled` | `border.default` or `border.subtle` / `brand.primary` (`1.5dp`) / `border.subtle` |
 | Default Content Tint | `All` | Provided via `LocalAuraContentColor` -> `AuraTheme.colors.content.primary` |
 
@@ -169,10 +187,10 @@ Consumes `AuraTheme.motion`:
 
 ## 8. Accessibility & Guardrails
 
-- [ ] Interactive `AuraCard` (`onClick != null`) registers `Role.Button`, debounces rapid taps via `rememberAuraDebouncedClick`, and sets `enabled` semantics.
-- [ ] Passive `AuraCard` (`onClick == null`) does NOT attach clickable semantics or intercept child focus/accessibility navigation.
-- [ ] `selected = true` updates border thickness (`1.5dp`) and `brand.primary` color cleanly in both Light and Dark themes.
-- [ ] Child typography defaults cleanly via `LocalAuraContentColor` (`content.primary`) without inheriting Material surface defaults.
+- **Role:** an interactive `AuraCard` (`onClick != null`) registers `Role.Button`, debounces rapid taps via `rememberAuraDebouncedClick`, and sets `enabled` semantics.
+- **Passive cards:** with `onClick == null` the card attaches no clickable semantics and does not intercept child focus or accessibility navigation.
+- **Selection:** `selected = true` sets `selected` semantics so TalkBack announces it, and is not color alone: the border also thickens to `1.5dp` in `brand.primary`, in Light and Dark.
+- **Content color:** child text defaults to `content.primary` via `LocalAuraContentColor`.
 
 ---
 

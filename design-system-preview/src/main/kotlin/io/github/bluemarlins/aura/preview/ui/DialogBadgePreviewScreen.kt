@@ -119,6 +119,7 @@ fun DialogBadgePreviewScreen(
                     )
                 }
             }
+            DialogStatesSpecimen()
         }
     }
 
@@ -227,6 +228,7 @@ fun DialogBadgePreviewScreen(
                     )
                 }
             }
+            BadgeCoverageSpecimen()
         }
     }
 

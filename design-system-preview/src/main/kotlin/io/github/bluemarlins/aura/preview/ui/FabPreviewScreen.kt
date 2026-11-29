@@ -137,7 +137,9 @@ fun FabPreviewScreen(onBack: () -> Unit) {
                 ) {
                     AuraText(text = "Interactive Specimen", style = t.titleMedium)
 
-                    val useGradientStage = photoBackdrop || selectedVariant == AuraFabVariant.Glass
+                    val useGradientStage = photoBackdrop ||
+                        selectedVariant == AuraFabVariant.Glass ||
+                        selectedVariant == AuraFabVariant.GlassProminent
                     val stageModifier = if (useGradientStage) {
                         Modifier.background(
                             Brush.linearGradient(

@@ -313,6 +313,33 @@ class FloatingGlassNavigationTest {
     }
 
     @Test
+    fun `AuraAdaptiveBarState tracks nested scroll again once every external binding is released`() {
+        val state = AuraAdaptiveBarState(
+            collapseThresholdPx = 480f,
+            hideDeltaPx = 72f,
+            revealDeltaPx = 36f,
+            jitterSlopPx = 36f,
+        )
+
+        // A bound screen owns the offset; nested deltas are ignored.
+        state.markExternallyBound(true)
+        state.markExternallyBound(true)
+        state.onScrollDelta(deltaYPx = 40f, isFromUserDrag = true)
+        assertEquals(0f, state.scrollOffsetPx, 0.001f)
+
+        // One of two bindings left (e.g. mid screen transition): still bound.
+        state.markExternallyBound(false)
+        state.onScrollDelta(deltaYPx = 40f, isFromUserDrag = true)
+        assertEquals(0f, state.scrollOffsetPx, 0.001f)
+
+        // The next, unbound screen shares the state and must drive scrollOffsetPx (top fading edge).
+        state.markExternallyBound(false)
+        state.reset()
+        state.onScrollDelta(deltaYPx = 40f, isFromUserDrag = true)
+        assertEquals(40f, state.scrollOffsetPx, 0.001f)
+    }
+
+    @Test
     fun `AuraAdaptiveBarState minimizeOnScrollDown exposes fluid minimizeFraction and expands on interaction`() {
         val state = AuraAdaptiveBarState(
             collapseThresholdPx = 480f,

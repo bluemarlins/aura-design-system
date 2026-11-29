@@ -6,7 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -34,14 +38,29 @@ import io.github.bluemarlins.aura.component.AuraBottomIsland
 import io.github.bluemarlins.aura.component.AuraBottomIslandItem
 import io.github.bluemarlins.aura.component.AuraButton
 import io.github.bluemarlins.aura.component.AuraButtonSize
+import io.github.bluemarlins.aura.component.AuraCard
+import io.github.bluemarlins.aura.component.AuraCardVariant
+import io.github.bluemarlins.aura.component.AuraDialogSurfaceCard
+import io.github.bluemarlins.aura.component.AuraDialogVariant
+import io.github.bluemarlins.aura.component.AuraDivider
+import io.github.bluemarlins.aura.component.AuraDividerOrientation
+import io.github.bluemarlins.aura.component.AuraMenuItem
+import io.github.bluemarlins.aura.component.AuraMenuSection
+import io.github.bluemarlins.aura.component.DropdownMenuSurface
+import io.github.bluemarlins.aura.component.GlassStyle
 import io.github.bluemarlins.aura.component.AuraCheckbox
+import io.github.bluemarlins.aura.component.AuraDateTimeMode
+import io.github.bluemarlins.aura.component.AuraDateTimePicker
 import io.github.bluemarlins.aura.component.AuraChipButton
 import io.github.bluemarlins.aura.component.AuraChipSize
 import io.github.bluemarlins.aura.component.AuraFab
 import io.github.bluemarlins.aura.component.AuraFabSize
+import io.github.bluemarlins.aura.component.AuraFloatingActionBar
 import io.github.bluemarlins.aura.component.AuraIconButton
 import io.github.bluemarlins.aura.component.AuraIconButtonSize
 import io.github.bluemarlins.aura.component.AuraLinearProgressBar
+import io.github.bluemarlins.aura.component.AuraListItem
+import io.github.bluemarlins.aura.component.AuraStandardBottomSheet
 import io.github.bluemarlins.aura.component.AuraNumberField
 import io.github.bluemarlins.aura.component.AuraRadio
 import io.github.bluemarlins.aura.component.AuraRatingBar
@@ -49,6 +68,7 @@ import io.github.bluemarlins.aura.component.AuraRatingBarSize
 import io.github.bluemarlins.aura.component.AuraSearchBar
 import io.github.bluemarlins.aura.component.AuraSegmentedButton
 import io.github.bluemarlins.aura.component.AuraSegmentedSize
+import io.github.bluemarlins.aura.component.AuraSkeletonText
 import io.github.bluemarlins.aura.component.AuraSlider
 import io.github.bluemarlins.aura.component.AuraStepProgressBar
 import io.github.bluemarlins.aura.component.AuraSwitch
@@ -56,6 +76,7 @@ import io.github.bluemarlins.aura.component.AuraSwitchSize
 import io.github.bluemarlins.aura.component.AuraTextField
 import io.github.bluemarlins.aura.component.AuraTextFieldVariant
 import io.github.bluemarlins.aura.foundation.AuraPartKey
+import io.github.bluemarlins.aura.foundation.theme.AuraMaterial
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -139,6 +160,90 @@ class SpecMeasurementTest {
                 AuraFab(onClick = {}, size = size, contentDescription = "Add") { Box(Modifier.fillMaxSize()) }
             }
         },
+        // The modal sheet opens in its own window; the docked sheet shares the same handle part.
+        "aura.component.bottom-sheet" to mapOf(
+            "Standard" to @Composable { AuraStandardBottomSheet { Box(Modifier.height(48.dp)) } },
+        ),
+        "aura.component.list-item" to mapOf(
+            "OneLine" to @Composable { AuraListItem(headline = "Account", onClick = {}) },
+            "TwoLine" to @Composable { AuraListItem(headline = "Dividend", supportingText = "Paid on Nov 15") },
+            "ThreeLine" to @Composable {
+                AuraListItem(overline = "CELLAR", headline = "Margaux 2015", supportingText = "Bordeaux")
+            },
+        ),
+        "aura.component.card" to listOf(AuraCardVariant.Outlined, AuraCardVariant.Filled, AuraCardVariant.Glass).associate { variant ->
+            variant.name to @Composable {
+                AuraCard(variant = variant) { Box(Modifier.height(48.dp)) }
+            }
+        },
+        "aura.component.divider" to mapOf(
+            "Horizontal" to @Composable { AuraDivider() },
+            "Vertical" to @Composable {
+                Row(Modifier.height(24.dp)) { AuraDivider(orientation = AuraDividerOrientation.Vertical) }
+            },
+        ),
+        // The modal surface is measured without its platform Dialog window, which sits outside this tree.
+        "aura.component.dialog" to listOf(AuraDialogVariant.Standard, AuraDialogVariant.Destructive).associate { variant ->
+            variant.name to @Composable {
+                @Suppress("DEPRECATION")
+                AuraDialogSurfaceCard(
+                    title = "Delete note?",
+                    onConfirm = {},
+                    onDismissRequest = {},
+                    variant = variant,
+                    glassStyle = GlassStyle.FROSTED,
+                    message = null,
+                    confirmText = "Delete",
+                    dismissText = "Cancel",
+                    confirmEnabled = true,
+                    content = null,
+                )
+            }
+        },
+        // The menu surface is measured without its Popup / overlay host, which sit outside this tree.
+        "aura.component.dropdown-menu" to mapOf(
+            "Default" to @Composable {
+                // Bounded height: the menu scrolls its own content inside this scrolling column.
+                Box(Modifier.heightIn(max = 400.dp)) {
+                DropdownMenuSurface(
+                    sections = listOf(
+                        AuraMenuSection(title = "Sort", items = listOf(AuraMenuItem(id = "a", label = "Name", selected = true))),
+                        AuraMenuSection(items = listOf(AuraMenuItem(id = "b", label = "Date"))),
+                    ),
+                    onItemClick = {},
+                    material = AuraMaterial.Solid,
+                    scale = 1f,
+                    alpha = 1f,
+                    transformOrigin = TransformOrigin.Center,
+                )
+                }
+            },
+        ),
+        "aura.component.date-time-picker" to AuraDateTimeMode.entries.associate { mode ->
+            mode.name to @Composable {
+                AuraDateTimePicker(
+                    selectedYear = 2026,
+                    selectedMonth = 11,
+                    selectedDay = 15,
+                    onDateChange = { _, _, _ -> },
+                    mode = mode,
+                    onTimeChange = { _, _ -> },
+                )
+            }
+        },
+        "aura.component.floating-action-bar" to mapOf(
+            // Solid: a backdrop blur would tint the magenta backdrop and skew the corner estimate.
+            "Default" to @Composable {
+                AuraFloatingActionBar(material = AuraMaterial.Solid) {
+                    AuraButton(text = "Save", onClick = {}, size = AuraButtonSize.Large)
+                }
+            },
+            "WithSupportingText" to @Composable {
+                AuraFloatingActionBar(material = AuraMaterial.Solid, supportingText = "Note") {
+                    AuraButton(text = "Save", onClick = {}, size = AuraButtonSize.Large)
+                }
+            },
+        ),
         "aura.component.switch" to AuraSwitchSize.entries.associate { size ->
             size.name to @Composable { AuraSwitch(checked = false, onCheckedChange = {}, size = size) }
         },
@@ -170,14 +275,18 @@ class SpecMeasurementTest {
                 )
             }
         },
+        "aura.component.skeleton" to mapOf(
+            "Text" to @Composable { AuraSkeletonText(lines = 2) },
+        ),
         "aura.component.slider" to mapOf(
             "Default" to @Composable { AuraSlider(value = 0.5f, onValueChange = {}) },
         ),
-        "aura.component.text-field" to listOf(AuraTextFieldVariant.Outlined, AuraTextFieldVariant.Paperless).associate { variant ->
+        "aura.component.text-field" to AuraTextFieldVariant.entries.associate { variant ->
             variant.name to @Composable { AuraTextField(value = "Go", onValueChange = {}, variant = variant) }
         },
         "aura.component.number-field" to mapOf(
             "Default" to @Composable { AuraNumberField(value = "1", onValueChange = {}) },
+            "Steppers" to @Composable { AuraNumberField(value = "1", onValueChange = {}, showSteppers = true) },
         ),
         "aura.component.progress-bar" to mapOf(
             "Linear" to @Composable { AuraLinearProgressBar(progress = 0.5f) },

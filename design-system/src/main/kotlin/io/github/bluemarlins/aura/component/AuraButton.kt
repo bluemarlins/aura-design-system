@@ -16,6 +16,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +67,7 @@ import io.github.bluemarlins.aura.foundation.typography.AuraTypography
 
 private const val ButtonSpecId = "aura.component.button"
 private val MinTouchTargetWidth = 48.dp
+private val FocusRingWidth = 2.dp
 
 /**
  * Visual hierarchy variants for [AuraButton].
@@ -243,6 +247,12 @@ private fun resolveAuraButtonColors(
  * @param leadingIcon Optional icon composable rendered before [text].
  * @param trailingIcon Optional icon composable rendered after [text].
  */
+/**
+ * Corner radius override for buttons nested in a rounded container, so the inner corner stays
+ * concentric with the outer one (outer radius − inset). `null` keeps the size's own radius.
+ */
+internal val LocalAuraButtonCornerRadius = staticCompositionLocalOf<Dp?> { null }
+
 @Composable
 fun AuraButton(
     text: String,
@@ -263,10 +273,16 @@ fun AuraButton(
     val reducedMotion = rememberAuraReducedMotion()
     val sizeSpec = size.toSpec()
     val labelTextStyle = sizeSpec.textStyle(size, typography)
-    val shape = RoundedCornerShape(sizeSpec.cornerRadius)
+    val shape = RoundedCornerShape(LocalAuraButtonCornerRadius.current ?: sizeSpec.cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by rememberAuraTactilePressed(interactionSource, motion.minPressDurationMillis)
     val pressedActive = enabled && !loading && isPressed
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val interactive = enabled && !loading
+    // §4: Pressed ≻ Focused ≻ Hovered. Focus draws a ring; hover adds a state layer only at rest.
+    val focusRingVisible = interactive && isFocused
+    val hoverVisible = interactive && isHovered && !isPressed
 
     val resolvedColors = resolveAuraButtonColors(
         variant = variant,
@@ -312,9 +328,14 @@ fun AuraButton(
         label = "AuraButtonContentColor",
     )
     val borderColor by animateColorAsState(
-        targetValue = resolvedColors.border ?: Color.Transparent,
+        targetValue = if (focusRingVisible) colors.border.focus else resolvedColors.border ?: Color.Transparent,
         animationSpec = colorSpec,
         label = "AuraButtonBorderColor",
+    )
+    val hoverOverlayColor by animateColorAsState(
+        targetValue = if (hoverVisible) colors.interaction.hoveredOverlay else Color.Transparent,
+        animationSpec = colorSpec,
+        label = "AuraButtonHoverOverlay",
     )
 
     val leadingIconScale by animateFloatAsState(
@@ -390,10 +411,10 @@ fun AuraButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        val borderModifier = if (variant == AuraButtonVariant.Outline) {
-            Modifier.border(width = 1.dp, color = borderColor, shape = shape)
-        } else {
-            Modifier
+        val borderModifier = when {
+            focusRingVisible -> Modifier.border(width = FocusRingWidth, color = borderColor, shape = shape)
+            variant == AuraButtonVariant.Outline -> Modifier.border(width = 1.dp, color = borderColor, shape = shape)
+            else -> Modifier
         }
 
         Box(
@@ -407,6 +428,7 @@ fun AuraButton(
                 }
                 .clip(shape)
                 .background(color = containerColor, shape = shape)
+                .background(color = hoverOverlayColor, shape = shape)
                 .then(borderModifier)
                 .padding(
                     horizontal = sizeSpec.horizontalPadding,
@@ -450,6 +472,7 @@ fun AuraButton(
                     if (trailingIcon != null) {
                         Box(
                             modifier = Modifier
+                                .auraPart(ButtonSpecId, "trailingIcon")
                                 .size(sizeSpec.iconSize)
                                 .graphicsLayer {
                                     translationX = trailingIconOffsetX.toPx()
@@ -469,7 +492,7 @@ fun AuraButton(
                     strokeWidth = sizeSpec.spinnerStrokeWidth,
                     rotationDurationMillis = motion.spinnerRotationDurationMillis,
                     sweepDurationMillis = motion.spinnerSweepDurationMillis,
-                    modifier = Modifier.graphicsLayer {
+                    modifier = Modifier.auraPart(ButtonSpecId, "progressIndicator").graphicsLayer {
                         alpha = spinnerAlpha
                         scaleX = spinnerScale
                         scaleY = spinnerScale

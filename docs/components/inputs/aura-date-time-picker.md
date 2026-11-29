@@ -61,7 +61,7 @@ Users need to pick a calendar date, a time, or a vintage year reliably without t
 
 ### Context Rules
 
-- **`DTP-RULE-001` (48dp Calendar Cell Accessibility):** Day cells, `<` / `>` month arrows, and hour/minute steppers maintain comfortable hit bounds (`>= 40–48dp`) with clear visual selected pill highlighting.
+- **`DTP-RULE-001` (48dp Calendar Cell Accessibility):** Day cells, year cells, `<` / `>` header arrows, and hour/minute steppers each keep a `>= 48dp` touch target. Day and year pills draw a `40dp` visual inside that target, with clear selected pill highlighting.
 - **`DTP-RULE-002` (Fast Vintage Selection):** In `YearVintage` mode, prioritize an intuitive scannable grid/strip of years instead of forcing users to tap "previous month" hundreds of times.
 - **`DTP-RULE-003` (Tabular Dates & Times):** All day numbers, years, hours, and minutes use monospace tabular styling (`typography.monoMedium`) so numbers align cleanly across columns.
 
@@ -96,7 +96,7 @@ Users need to pick a calendar date, a time, or a vintage year reliably without t
 | `root` | Rounded picker container | Yes | Inherited |
 | `monthHeader` | Month/year title with previous/next buttons | Conditional (`Date`, `DateTime`) | `Role.Button` per arrow |
 | `dayCell` | One selectable day in the 7-column grid | Conditional (`Date`, `DateTime`) | `Role.RadioButton` |
-| `timeStepper` | Hour and minute `−` / `+` steppers | Conditional (`DateTime`) | `Role.Button` per stepper |
+| `timeStepper` | One hour or minute `−` / `+` key (`48dp` touch target) inside the time row | Conditional (`DateTime`) | `Role.Button` per key |
 | `yearCell` | One selectable year in the 4-column matrix | Conditional (`YearVintage`) | `Role.RadioButton` |
 | `supportingText` | Guidance text below the picker | No | Merged |
 
@@ -104,10 +104,25 @@ Users need to pick a calendar date, a time, or a vintage year reliably without t
 
 ## 3. Variant, Size & Material Matrix
 
+### Quick Spec
+
+<!-- QUICK-SPEC:BEGIN -->
+```yaml
+sizes:
+  Date:
+    dayCell.minHeight: 48
+    monthHeader.minHeight: 48
+  DateTime:
+    timeStepper.size: 48
+  YearVintage:
+    yearCell.minHeight: 48
+```
+<!-- QUICK-SPEC:END -->
+
 `AuraDateTimeMode`:
-- `Date`: Month header + 7-column calendar grid.
-- `DateTime`: Calendar grid + interactive Hour (`00..23`) and Minute (`00..55` 5-min steppers).
-- `YearVintage`: Dedicated 4-column selectable year matrix with quick decade/range jumps.
+- `Date`: Month header + 7-column calendar grid. Month and weekday names come from the device locale (`java.time`, `FULL_STANDALONE` / `SHORT_STANDALONE`); the week starts on Sunday.
+- `DateTime`: Calendar grid + interactive Hour (`00..23`, wraps) and Minute steppers. Minutes move on the 5-minute grid: from an off-grid value (for example `07`) `+` goes to `10` and `−` goes to `05`, wrapping within the hour.
+- `YearVintage`: Dedicated 4-column selectable year matrix showing 12 years per page; the header `<` / `>` arrows jump a whole 12-year range, so a 1998 vintage is at most a few taps away from 2026.
 
 - **Material:** `Solid` only (`layer: content`).
 
@@ -117,6 +132,8 @@ Users need to pick a calendar date, a time, or a vintage year reliably without t
 
 `Disabled` (`!enabled`) > `Selected` > `Pressed` > `Rest`.
 
+- **Disabled + Selected:** the chosen day or year keeps a `1.5dp` `border.default` outline ring (no fill), so the value stays visible on the disabled card.
+
 ---
 
 ## 5. Semantic Token Bindings
@@ -125,7 +142,8 @@ Users need to pick a calendar date, a time, or a vintage year reliably without t
 |---|---|---|
 | Picker Card Surface | `Default` / `Disabled` | `surface.default` / `interaction.disabledContainer` |
 | Header Month/Year & Arrows | `Rest` | `surface.sunken` icon pills + `content.primary` (`typography.titleSmall`) |
-| Day / Year Cell Container | `Selected` / `Rest` | `brand.primary` / `Transparent` |
+| Day / Year Cell Container | `Selected` / `Pressed` / `Rest` | `brand.primary` / `surface.sunken` / `Transparent` |
+| Day / Year Cell Ring | `Disabled + Selected` | `border.default` (`1.5dp`) |
 | Day / Year Cell Text | `Selected` / `Rest` / `Disabled` | `brand.onPrimary` / `content.primary` / `content.disabled` (`typography.monoMedium`) |
 | Weekday Header Row | `Rest` | `content.tertiary` (`typography.labelSmall`) |
 | Time Stepper Container | `Rest` | `surface.sunken` fill + `border.subtle` border |
@@ -155,7 +173,8 @@ Consumes `AuraTheme.motion`:
 
 ## 8. Accessibility & Guardrails
 
-- Month navigation `<` / `>`, day cells, year buttons, and hour/minute steppers all expose `Role.Button` / `Role.RadioButton` semantics with complete screen-reader descriptions (e.g., `"2026-11-15"`, `"Previous month"`, `"Increase hour"`).
+- Month navigation `<` / `>` and hour/minute steppers expose `Role.Button`. Day and year cells use `Modifier.selectable` (`Role.RadioButton` + `selected`) inside a `selectableGroup()`, so TalkBack announces the selection state and position. Day cells announce the full ISO date (`"2026-11-15"`).
+- Every label is localizable through `strings: AuraDateTimePickerStrings` (`previousMonth`, `nextMonth`, `previousYears`, `nextYears`, `time`, `decreaseHour`, `increaseHour`, `decreaseMinute`, `increaseMinute`); month and weekday names follow the device locale.
 - Keyboard and TalkBack traversal follows logical calendar order (header navigation -> weekday headers -> day cells -> optional time steppers).
 
 ---
@@ -190,6 +209,20 @@ fun AuraDateTimePicker(
     supportingText: String? = null,
     minYear: Int = 1950,
     maxYear: Int = 2030,
+    strings: AuraDateTimePickerStrings = AuraDateTimePickerStrings(),
+)
+
+@Immutable
+data class AuraDateTimePickerStrings(
+    val previousMonth: String = "Previous month",
+    val nextMonth: String = "Next month",
+    val previousYears: String = "Previous years",
+    val nextYears: String = "Next years",
+    val time: String = "Time",
+    val decreaseHour: String = "Decrease hour",
+    val increaseHour: String = "Increase hour",
+    val decreaseMinute: String = "Decrease minute",
+    val increaseMinute: String = "Increase minute",
 )
 ```
 <!-- API:ANDROID:END -->

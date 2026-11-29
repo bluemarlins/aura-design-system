@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import io.github.bluemarlins.aura.foundation.auraPart
+import io.github.bluemarlins.aura.foundation.layout.AuraDisplayRatio
+import io.github.bluemarlins.aura.foundation.layout.AuraWidthClass
 import io.github.bluemarlins.aura.foundation.motion.AuraMotionProfile
 import io.github.bluemarlins.aura.foundation.theme.AuraColorMode
 import io.github.bluemarlins.aura.foundation.motion.AuraMotionProgressKey
@@ -81,6 +83,9 @@ data class AuraBottomIslandItem(
 private const val PartSpecId = "aura.component.bottom-island"
 private val IslandHeight = 60.dp
 private val MinimizedIslandHeight = 48.dp
+
+/** Opacity of unselected tab content (§5). */
+private const val UnselectedTabAlpha = 0.60f
 
 /**
  * Computes velocity-coupled Elastic Squish & Stretch scale factors `(scaleX, scaleY)` for
@@ -225,8 +230,12 @@ fun AuraBottomIsland(
         0f
     }
 
+    val window = AuraTheme.window
     val currentIslandHeight = lerp(IslandHeight, MinimizedIslandHeight, minimizeFraction)
-    val outerHorizontalPadding = lerp(20.dp, 44.dp, minimizeFraction)
+    // §7: ExtraSmall windows trade side margin for tab width; Square windows cap the group at 520dp.
+    val restingSideMargin = if (window.widthClass == AuraWidthClass.ExtraSmall) 12.dp else 20.dp
+    val restingMaxWidth = if (window.displayRatio == AuraDisplayRatio.Square) 520.dp else 560.dp
+    val outerHorizontalPadding = lerp(restingSideMargin, 44.dp, minimizeFraction)
     val outerBottomPadding = lerp(16.dp, 12.dp, minimizeFraction)
     val labelAlpha = (1f - (minimizeFraction / 0.55f)).coerceIn(0f, 1f)
     val showLabelSlot = minimizeFraction < 0.82f
@@ -248,7 +257,7 @@ fun AuraBottomIsland(
         contentAlignment = Alignment.BottomCenter,
     ) {
         Row(
-            modifier = Modifier.widthIn(max = lerp(560.dp, 420.dp, minimizeFraction)),
+            modifier = Modifier.widthIn(max = lerp(restingMaxWidth, 420.dp, minimizeFraction)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -304,7 +313,7 @@ fun AuraBottomIsland(
                                 label = "BottomIslandTabTint",
                             )
                             val contentAlpha by animateFloatAsState(
-                                targetValue = if (isSelected) 1f else 0.65f,
+                                targetValue = if (isSelected) 1f else UnselectedTabAlpha,
                                 animationSpec = if (reducedMotion) snap() else tween(motion.stateChangeDurationMillis),
                                 label = "BottomIslandTabAlpha",
                             )
@@ -346,7 +355,9 @@ fun AuraBottomIsland(
                                     CompositionLocalProvider(LocalAuraContentColor provides tintColor) {
                                         Image(
                                             painter = painter,
-                                            contentDescription = item.label,
+                                            // The visible label already names the tab; describe the icon only
+                                            // once labels are hidden (minimize mode), so TalkBack reads it once.
+                                            contentDescription = if (showLabelSlot) null else item.label,
                                             colorFilter = ColorFilter.tint(tintColor),
                                             modifier = Modifier
                                                 .size(lerp(22.dp, 20.dp, minimizeFraction))

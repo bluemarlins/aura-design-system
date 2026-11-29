@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.bluemarlins.aura.foundation.auraPart
 import io.github.bluemarlins.aura.foundation.color.AuraColors
 import io.github.bluemarlins.aura.foundation.elevation.AuraElevationLevel
 import io.github.bluemarlins.aura.foundation.theme.AuraColorMode
@@ -53,6 +54,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
+
+private const val PartSpecId = "aura.component.snackbar"
 
 /**
  * Semantic tone variants for [AuraSnackbar].
@@ -282,6 +285,7 @@ fun AuraSnackbar(
     val palette = resolveAuraSnackbarPalette(variant = variant, colors = colors)
 
     val cardModifier = modifier
+        .auraPart(PartSpecId, "root")
         .widthIn(max = 560.dp)
         .fillMaxWidth()
         .defaultMinSize(minHeight = 48.dp)
@@ -308,7 +312,9 @@ fun AuraSnackbar(
                 color = textColor,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .auraPart(PartSpecId, "message")
+                    .weight(1f),
             )
             if (!actionLabel.isNullOrBlank() && onActionClick != null) {
                 AuraSnackbarAction(
@@ -321,10 +327,12 @@ fun AuraSnackbar(
     }
 
     if (effectiveMaterial != AuraMaterial.Solid) {
+        // Glass keeps the variant visible through a status-tinted rim; text stays on content tokens for contrast.
         AuraSnackbarGlassContainer(
             modifier = cardModifier,
             shape = shape,
             elevation = elevation,
+            accentBorder = if (variant == AuraSnackbarVariant.Neutral) null else palette.container,
         ) {
             snackbarContent(colors.content.primary, colors.brand.primary)
         }
@@ -364,6 +372,7 @@ private fun AuraSnackbarAction(
 
     Box(
         modifier = Modifier
+            .auraPart(PartSpecId, "action")
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .graphicsLayer {
                 scaleX = scale
@@ -389,21 +398,23 @@ private fun AuraSnackbarAction(
     }
 }
 
-@Suppress("DEPRECATION")
 @Composable
 private fun AuraSnackbarGlassContainer(
     modifier: Modifier,
     shape: Shape,
     elevation: AuraElevationLevel,
+    accentBorder: Color?,
     content: @Composable () -> Unit,
 ) {
     GlassSurface(
         modifier = modifier,
-        glassStyle = GlassStyle.FROSTED,
+        material = AuraMaterial.Glass,
         shape = shape,
         cornerRadiusHint = 12.dp,
         showShadow = true,
         elevation = elevation,
+        borderColorOverride = accentBorder,
+        borderWidth = if (accentBorder != null) 1.5.dp else 1.dp,
     ) {
         content()
     }

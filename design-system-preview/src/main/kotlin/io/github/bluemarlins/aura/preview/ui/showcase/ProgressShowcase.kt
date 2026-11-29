@@ -12,6 +12,9 @@ import io.github.bluemarlins.aura.component.AuraBadgeVariant
 import io.github.bluemarlins.aura.component.AuraChipButton
 import io.github.bluemarlins.aura.component.AuraChipSize
 import io.github.bluemarlins.aura.component.AuraLinearProgressBar
+import io.github.bluemarlins.aura.component.AuraSkeletonText
+import io.github.bluemarlins.aura.component.AuraText
+import io.github.bluemarlins.aura.foundation.theme.AuraTheme
 import io.github.bluemarlins.aura.component.AuraStepProgressBar
 import io.github.bluemarlins.aura.preview.catalog.ComponentCatalog
 
@@ -52,6 +55,29 @@ val ProgressShowcase = ShowcaseGroup(
                 ) {
                     AuraBadge(label = "진행 중", variant = AuraBadgeVariant.Info)
                     AuraChipButton(label = "진행 중", selected = true, onClick = {}, size = AuraChipSize.Small)
+                }
+            },
+        ),
+        ShowcaseComparison(
+            ko = listOf("스켈레톤", "빈 상태"),
+            en = listOf("Skeleton", "Empty state"),
+            status = ShowcaseStatus.Ready,
+            useWhen = "스켈레톤: 첫 조회가 진행 중일 때 콘텐츠 모양을 유지. 빈 상태: 조회가 끝났고 실제로 데이터가 없을 때.",
+            avoidWhen = "로딩 중에 '기록이 없어요'를 먼저 보여주지 않기.",
+            targetCatalogId = ComponentCatalog.SKELETON_ID,
+            specimen = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AuraSkeletonText(lines = 2, modifier = Modifier.weight(1f), contentDescription = "불러오는 중")
+                    AuraText(
+                        text = "아직 기록이 없어요",
+                        style = AuraTheme.typography.bodySmall,
+                        color = AuraTheme.colors.content.secondary,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             },
         ),

@@ -65,7 +65,8 @@ Aura Design System
 │   │   ├── Command Actions
 │   │   │   ├── AuraButton           Primary / Secondary / Outline / Ghost / Destructive · Small / Medium / Large
 │   │   │   ├── AuraIconButton       Filled / Tonal / Outlined / Ghost / Floating / Destructive · Circle / RoundedSquare
-│   │   │   └── AuraFab              Primary / Secondary / Surface / Glass · Small / Regular / Large
+│   │   │   ├── AuraFab              Primary / Secondary / Surface / Glass / GlassProminent · Small / Regular / Large
+│   │   │   └── AuraFloatingActionBar  floating glass dock for a task screen's commit action (+ AuraFloatingActionBarDefaults)
 │   │   └── Selection Actions        (immediate view change, never a saved form value · BTN-RULE-007)
 │   │       ├── AuraSegmentedButton  Surface / Outlined / Glass · 2–5 exclusive options
 │   │       └── AuraChipButton       Filter / Tag / Glass (selection) · Assist (command)
@@ -91,6 +92,8 @@ Aura Design System
 │   │   ├── Progress
 │   │   │   ├── AuraLinearProgressBar
 │   │   │   └── AuraStepProgressBar            AuraProgressVariant: Brand / Success / Warning / Error / Info
+│   │   ├── Loading Placeholder
+│   │   │   └── AuraSkeleton · AuraSkeletonText   pulsing block / text-line placeholders
 │   │   └── Transient Message
 │   │       └── AuraSnackbar                   Neutral / Success / Warning / Error
 │   │           └── AuraSnackbarHost · AuraSnackbarHostState · rememberAuraSnackbarHostState
@@ -98,6 +101,9 @@ Aura Design System
 │   ├── Containment (containment/) — group or separate content
 │   │   ├── Grouping ──── AuraCard             Elevated / Filled / Outlined / Glass
 │   │   ├── Modal ─────── AuraDialog           Standard / Destructive / Glass
+│   │   ├── Rows ──────── AuraListItem         one- / two- / three-line · leading / trailing slots
+│   │   ├── Modal ─────── AuraBottomSheet      modal sheet (drag / scrim / Back dismiss, optional half detent)
+│   │   │                 └── AuraStandardBottomSheet   docked panel, no scrim
 │   │   ├── Anchored ──── AuraDropdownMenu     AuraMenuSection · AuraMenuItem (single-choice check)
 │   │   └── Separation ── AuraDivider          Horizontal / Vertical · Subtle / Default / Strong
 │   │
@@ -140,13 +146,18 @@ Taken from direct calls in `design-system/src/main/kotlin/io/github/bluemarlins/
 | `AuraTopAppBar` | ✓ | ✓ | `LiquidMetaballBridge`, `AuraAdaptiveBarState` |
 | `AuraBottomIsland` | ✓ | ✓ | `LiquidMetaballBridge` |
 | `AuraDialog` | ✓ | ✓ | `AuraButton` |
+| `AuraBottomSheet` | via `content` | ✓ (`Glass` / `LiquidGlass`) | overlay host of `FloatingGlassScaffold` |
+| `AuraDropdownMenu` | ✓ | ✓ | `AuraDivider`, overlay host of `FloatingGlassScaffold` |
+| `AuraFab` | ✓ | ✓ (`Glass` / `GlassProminent`) | — |
+| `AuraFloatingActionBar` | ✓ | ✓ | `AuraButton` (concentric corner radius) |
+| `AuraListItem` | ✓ | — | `AuraDivider` |
 | `AuraSearchBar` | ✓ | ✓ | `AuraBadge` |
 | `AuraSnackbar` | ✓ | ✓ | — |
 | `FloatingGlassScaffold` | via `ProvideAuraContentColorTextStyle` | backdrop source only | `AuraAdaptiveBarState` |
 | `AuraScaffold` | via `ProvideAuraContentColorTextStyle` | — | — |
-| All other components | ✓ (except `AuraIconButton`, `AuraProgressBar`, `AuraAdaptiveTwoPane`, `AuraAdaptiveGrid`, which render no text) | — | — |
+| All other components | ✓ (except `AuraIconButton`, `AuraProgressBar`, `AuraSkeleton`, `AuraAdaptiveTwoPane`, `AuraAdaptiveGrid`, which render no text) | — | — |
 
-Glass rendering is concentrated in five `chrome` / `spatial` components, all through `GlassSurface` (`PRM-RULE-003`, `VIS-RULE-001`).
+Glass rendering is concentrated in nine `chrome` / `spatial` components (`AuraTopAppBar`, `AuraBottomIsland`, `AuraFab`, `AuraFloatingActionBar`, `AuraSearchBar`, `AuraSnackbar`, `AuraDialog`, `AuraDropdownMenu`, `AuraBottomSheet`), all through `GlassSurface` (`PRM-RULE-003`, `VIS-RULE-001`).
 
 ---
 
@@ -155,10 +166,10 @@ Glass rendering is concentrated in five `chrome` / `spatial` components, all thr
 | Category | Principles | Specs |
 |---|---|---|
 | Primitives | [00-primitives-principles.md](primitives/00-primitives-principles.md) | [aura-text](primitives/aura-text.md) · [aura-icon](primitives/aura-icon.md) · [glass-surface](primitives/glass-surface.md) |
-| Actions | [00-button-principles.md](actions/00-button-principles.md) | [aura-button](actions/aura-button.md) · [aura-icon-button](actions/aura-icon-button.md) · [aura-fab](actions/aura-fab.md) · [aura-segmented-button](actions/aura-segmented-button.md) · [aura-chip-button](actions/aura-chip-button.md) |
+| Actions | [00-button-principles.md](actions/00-button-principles.md) | [aura-button](actions/aura-button.md) · [aura-icon-button](actions/aura-icon-button.md) · [aura-fab](actions/aura-fab.md) · [aura-segmented-button](actions/aura-segmented-button.md) · [aura-chip-button](actions/aura-chip-button.md) · [aura-floating-action-bar](actions/aura-floating-action-bar.md) |
 | Inputs | [00-input-principles.md](inputs/00-input-principles.md) | [aura-text-field](inputs/aura-text-field.md) · [aura-number-field](inputs/aura-number-field.md) · [aura-search-bar](inputs/aura-search-bar.md) · [aura-checkbox](inputs/aura-checkbox.md) · [aura-radio](inputs/aura-radio.md) · [aura-switch](inputs/aura-switch.md) · [aura-slider](inputs/aura-slider.md) · [aura-rating-bar](inputs/aura-rating-bar.md) · [aura-date-time-picker](inputs/aura-date-time-picker.md) |
-| Feedback | [00-feedback-principles.md](feedback/00-feedback-principles.md) | [aura-badge](feedback/aura-badge.md) · [aura-progress-bar](feedback/aura-progress-bar.md) · [aura-snackbar](feedback/aura-snackbar.md) |
-| Containment | [00-containment-principles.md](containment/00-containment-principles.md) | [aura-card](containment/aura-card.md) · [aura-dialog](containment/aura-dialog.md) · [aura-dropdown-menu](containment/aura-dropdown-menu.md) · [aura-divider](containment/aura-divider.md) |
+| Feedback | [00-feedback-principles.md](feedback/00-feedback-principles.md) | [aura-badge](feedback/aura-badge.md) · [aura-progress-bar](feedback/aura-progress-bar.md) · [aura-skeleton](feedback/aura-skeleton.md) · [aura-snackbar](feedback/aura-snackbar.md) |
+| Containment | [00-containment-principles.md](containment/00-containment-principles.md) | [aura-card](containment/aura-card.md) · [aura-list-item](containment/aura-list-item.md) · [aura-dialog](containment/aura-dialog.md) · [aura-bottom-sheet](containment/aura-bottom-sheet.md) · [aura-dropdown-menu](containment/aura-dropdown-menu.md) · [aura-divider](containment/aura-divider.md) |
 | Navigation | [00-navigation-principles.md](navigation/00-navigation-principles.md) | [aura-top-app-bar](navigation/aura-top-app-bar.md) · [aura-bottom-island](navigation/aura-bottom-island.md) · [aura-adaptive-bar-state](navigation/aura-adaptive-bar-state.md) |
 | Layout | — | [aura-scaffold](layout/aura-scaffold.md) · [floating-glass-scaffold](layout/floating-glass-scaffold.md) · [aura-adaptive-two-pane](layout/aura-adaptive-two-pane.md) · [aura-adaptive-grid](layout/aura-adaptive-grid.md) |
 
@@ -170,11 +181,11 @@ The `:design-system-preview` app has a **Showcase** category. Each group is one 
 
 | Group | Question it answers | Comparison cards (✅ implemented · ⏳ planned) |
 |---|---|---|
-| Notify | How do I tell the user something? | ✅ Snackbar vs Dialog · ✅ Snackbar variants · ✅ Dot vs Count badge · ⏳ Toast vs Snackbar · ⏳ Modal vs Bottom sheet · ⏳ Banner vs Snackbar · ⏳ Tooltip vs Popover · ⏳ Inline error vs Dialog · ⏳ Coachmark vs Tooltip |
-| Select | How do I let the user choose? | ✅ Switch vs Checkbox · ✅ Radio vs Checkbox · ✅ Segmented vs Filter chip · ⏳ Tabs vs Segmented · ⏳ Dropdown vs Radio |
+| Notify | How do I tell the user something? | ✅ Snackbar vs Dialog · ✅ Snackbar variants · ✅ Dot vs Count badge · ⏳ Toast vs Snackbar · ✅ Modal vs Bottom sheet · ⏳ Banner vs Snackbar · ⏳ Tooltip vs Popover · ⏳ Inline error vs Dialog · ⏳ Coachmark vs Tooltip |
+| Select | How do I let the user choose? | ✅ Switch vs Checkbox · ✅ Radio vs Checkbox · ✅ Segmented vs Filter chip · ⏳ Tabs vs Segmented · ✅ Dropdown vs Radio |
 | Input | How do I take a value? | ✅ TextField variants · ✅ NumberField vs Slider · ✅ SearchBar vs TextField · ⏳ Stepper vs Slider |
 | Action | How do I invite an action? | ✅ Button emphasis · ✅ Button vs IconButton vs FAB · ✅ Assist chip vs Button |
-| Progress | How do I show waiting and status? | ✅ Linear vs Step progress · ✅ Badge vs Chip · ⏳ Spinner vs Skeleton |
+| Progress | How do I show waiting and status? | ✅ Linear vs Step progress · ✅ Badge vs Chip · ✅ Skeleton vs empty state · ⏳ Spinner vs Skeleton |
 | Contain | How do I group and separate content? | ✅ Card variants · ✅ Divider vs spacing · ✅ Card vs Dialog |
 
 Candidate follow-up groups: Navigation (top bar styles, bottom island vs tabs, scaffold choice) and Material (Solid vs Glass vs LiquidGlass). Groups are data in `design-system-preview/.../ui/showcase/`; add a new `ShowcaseGroup` and its catalog item to extend.

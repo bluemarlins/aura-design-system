@@ -35,7 +35,7 @@ tokens:
 
 # AuraSearchBar
 
-> Instant query bar engineered for real-time filtering, universal search, and quick cellar/archive lookup, supporting both crisp `Solid` surfaces and dual-materiality `Glass` floating surfaces (`FROSTED` / `LIQUID`).
+> Instant query bar engineered for real-time filtering, universal search, and quick cellar/archive lookup, supporting both crisp `Solid` surfaces and dual-materiality `Glass` floating surfaces (`AuraMaterial.Glass` / `LiquidGlass`).
 
 ---
 
@@ -60,7 +60,7 @@ Users need to filter or search a collection instantly as they type, with quick c
 ### Context Rules
 
 - **`SRCH-RULE-001` (Instant Feedback):** Query changes update filtered results as the user types via `onQueryChange`; also wire `ImeAction.Search` (`onSearch`) for explicit keyboard confirmation.
-- **`SRCH-RULE-002` (Glass Over Rich Media Only):** Use `AuraSearchBarSurface.Glass` (`GlassStyle.FROSTED` or `GlassStyle.LIQUID`) only when floating above colorful imagery or scrollable Layer 0 cards; default to `AuraSearchBarSurface.Solid` (`surface.sunken`) on standard white/dark content pages.
+- **`SRCH-RULE-002` (Glass Over Rich Media Only):** Use `AuraSearchBarSurface.Glass` (`material = AuraMaterial.Glass` or `LiquidGlass`) only when floating above colorful imagery or scrollable Layer 0 cards; default to `AuraSearchBarSurface.Solid` (`surface.sunken`) on standard white/dark content pages.
 - **`SRCH-RULE-003` (One-Tap Clear & Filter Affordance):** Render a `>= 48dp` clear button automatically whenever `query.isNotEmpty() && enabled`, and display an active count indicator when `activeFilterCount > 0`.
 
 ### Do / Don't
@@ -114,7 +114,7 @@ sizes:
 <!-- QUICK-SPEC:END -->
 
 - `AuraSearchBarSurface.Solid`: Pill (`50%` corner radius) backed by `surface.sunken`, elevating stroke to `border.focus` (`2dp`) while focused.
-- `AuraSearchBarSurface.Glass`: Full-capsule `GlassSurface` supporting `GlassStyle.FROSTED` and `GlassStyle.LIQUID` with live Layer 0 backdrop sampling (`LocalGlassBackdropState`).
+- `AuraSearchBarSurface.Glass`: Full-capsule `GlassSurface` supporting `AuraMaterial.Glass` and `AuraMaterial.LiquidGlass` with live Layer 0 backdrop sampling (`LocalGlassBackdropState`).
 - **Size:** Single size — `52dp` minimum height, `48dp` touch targets for `clearButton` and `filterButton`.
 
 ---
@@ -130,7 +130,8 @@ sizes:
 | Element | State | Light / Dark Semantic Token |
 |---|---|---|
 | Container (`Solid`) | `Rest` / `Disabled` | `surface.sunken` / `interaction.disabledContainer` |
-| Container (`Glass`) | `FROSTED` / `LIQUID` | `GlassSurface(glassStyle)` with adaptive tint & specular rim |
+| Container (`Glass`) | `material = Glass` / `LiquidGlass` | `GlassSurface(material)` with adaptive tint & specular rim |
+| Container (`Glass`) | `Disabled` | Same `GlassSurface` at `surfaceAlphaMultiplier = 0.55` so the bar reads inactive without turning opaque |
 | Stroke (`Solid`) | `Focused` / `Rest` | `border.focus` (`2dp`) / `border.subtle` (`1dp`) |
 | Leading Magnifier Icon | `Focused` / `Rest` / `Disabled` | `brand.primary` / `content.secondary` / `content.disabled` |
 | Query & Placeholder Text | `Rest` / `Placeholder` / `Disabled` | `content.primary` / `content.tertiary` / `content.disabled` (`typography.bodyLarge`) |
@@ -163,8 +164,9 @@ Consumes `AuraTheme.motion`:
 ## 8. Accessibility & Guardrails
 
 - Uses `ImeAction.Search` (`KeyboardOptions(imeAction = ImeAction.Search)`).
-- Clear (`×`) and Filter (`onFilterClick`) buttons provide `Role.Button` with descriptive `contentDescription` (`"Clear search"` and `"Filter (${activeFilterCount} active)"`) and minimum `48dp` tap area.
-- The clear button's description is `clearContentDescription` (Android, since `1.1.2`), so apps whose UI language is not English can pass their own label (for example `"검색어 지우기"`).
+- Clear (`×`) and Filter (`onFilterClick`) buttons provide `Role.Button` with descriptive `contentDescription` (`"Clear search"` and `"Filter (${activeFilterCount} active)"` / `"Filter results"`) and minimum `48dp` tap area.
+- Both labels are parameters, so apps whose UI language is not English can pass their own: `clearContentDescription` (Android, since `1.1.2`, e.g. `"검색어 지우기"`) and `filterContentDescription: (activeFilterCount: Int) -> String` (default `AuraSearchBarDefaultFilterContentDescription`).
+- `filterBadge` is merged into `filterButton`; the count is announced through `filterContentDescription`, not read twice.
 - **Reduced Transparency & Contrast (`VIS-RULE-003`–`004`):** `AuraSearchBarSurface.Glass` maintains `>= 4.5:1` query/placeholder contrast (`>= 3:1` borders/icons) over dynamic backdrops and falls back cleanly to opaque `AuraMaterial.Solid` (`colors.surface.floating`) via `AuraTheme.effectiveMaterial(...)` when Reduced Transparency, Battery Saver, or High-Contrast Text is enabled.
 
 ---
@@ -190,14 +192,19 @@ fun AuraSearchBar(
     onSearch: ((String) -> Unit)? = null,
     placeholder: String = "Search...",
     surface: AuraSearchBarSurface = AuraSearchBarSurface.Solid,
-    glassStyle: GlassStyle = GlassStyle.FROSTED,
+    material: AuraMaterial = AuraMaterial.Glass,
     enabled: Boolean = true,
     activeFilterCount: Int = 0,
     onFilterClick: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
     clearContentDescription: String = "Clear search",
+    filterContentDescription: (activeFilterCount: Int) -> String = AuraSearchBarDefaultFilterContentDescription,
 )
+
+val AuraSearchBarDefaultFilterContentDescription: (Int) -> String
 ```
+
+The earlier overload taking `glassStyle: GlassStyle` is `@Deprecated` and forwards to `material = glassStyle.toMaterial()`.
 <!-- API:ANDROID:END -->
 
 ### 9.2 iOS (SwiftUI Reference)
@@ -215,7 +222,7 @@ public struct AuraSearchBar: View {
         onSearch: ((String) -> Void)? = nil,
         placeholder: String = "Search...",
         surface: AuraSearchBarSurface = .solid,
-        glassStyle: GlassStyle = .frosted,
+        material: AuraMaterial = .glass,
         enabled: Bool = true,
         activeFilterCount: Int = 0,
         onFilterClick: (() -> Void)? = nil
@@ -236,7 +243,7 @@ export interface AuraSearchBarProps {
   onSearch?: (query: string) => void;
   placeholder?: string;
   surface?: AuraSearchBarSurface;
-  glassStyle?: GlassStyle;
+  material?: 'Glass' | 'LiquidGlass';
   enabled?: boolean;
   activeFilterCount?: number;
   onFilterClick?: () => void;

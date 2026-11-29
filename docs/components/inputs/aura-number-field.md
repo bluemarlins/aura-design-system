@@ -91,7 +91,8 @@ Numeric, currency, and measurement values need precise keyboard entry with units
 |---|---|---|---|
 | `label` | Optional header above the field | No | Field accessible name |
 | `root` | `48dp` minimum-height field container (`10dp` radius) | Yes | Text field (`error` when `errorMessage != null`) |
-| `decrementButton` / `incrementButton` | `−` / `+` steppers shown when `showSteppers = true` | Conditional | `Role.Button` |
+| `decrementButton` | `−` stepper shown when `showSteppers = true` (`48dp` touch target) | Conditional | `Role.Button` |
+| `incrementButton` | `+` stepper shown when `showSteppers = true` (`48dp` touch target) | Conditional | `Role.Button` |
 | `prefix` / `suffix` | Unit or currency text (`₩`, `원`, `%`) | No | Merged into field |
 | `input` | Numeric text with tabular numerals | Yes | Text field |
 | `supportingText` / `errorText` | Guidance or validation message below the field | No | Merged / `error` |
@@ -110,6 +111,10 @@ sizes:
   Default:
     root.minHeight: 48
     root.cornerRadius: 10
+  Steppers:
+    root.minHeight: 48
+    decrementButton.size: 48
+    incrementButton.size: 48
 ```
 <!-- QUICK-SPEC:END -->
 
@@ -128,6 +133,10 @@ Reuses `AuraTextFieldVariant`:
 `Disabled` > `ReadOnly` > `Error` (`errorMessage != null`) > `Focused` > `Rest`.
 
 Steppers are individually disabled when clicking would cross `minValue` or `maxValue`, or when `!enabled || readOnly`.
+
+- **ReadOnly over Error:** a read-only field still shows `errorMessage` and keeps its `error` semantics, but border, label, and footer stay neutral.
+- **Error stroke:** like focus, an active error thickens the border / bottom rule to `2dp` on every variant.
+- **Steppers:** each key is a `48 × 48dp` touch target around a `40dp` visual key; when steppers are shown, the field row drops its own padding so the keys sit flush in the `48dp` container.
 
 ---
 
@@ -168,7 +177,8 @@ Consumes `AuraTheme.motion`:
 
 ## 8. Accessibility & Guardrails
 
-- Stepper `-` and `+` buttons expose `Role.Button` with localized `contentDescription` (`"Decrease"` / `"Increase"`) and `>= 48dp × 48dp` touch targets.
+- Stepper `-` and `+` buttons expose `Role.Button` with localized `contentDescription` (`decreaseContentDescription` / `increaseContentDescription`, default `"Decrease"` / `"Increase"`) and `>= 48dp × 48dp` touch targets.
+- `errorMessage` is set as `error` semantics on the editable `input` node, so TalkBack reads it with the value.
 - Error states attach `semantics { error(errorMessage) }` for TalkBack announcement.
 - Uses numeric/decimal virtual keyboard (`KeyboardType.Decimal` when `allowDecimals = true`, `KeyboardType.Number` otherwise).
 
@@ -203,6 +213,8 @@ fun AuraNumberField(
     allowDecimals: Boolean = true,
     formatThousands: Boolean = false,
     interactionSource: MutableInteractionSource? = null,
+    decreaseContentDescription: String = "Decrease",
+    increaseContentDescription: String = "Increase",
 )
 ```
 <!-- API:ANDROID:END -->

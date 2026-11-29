@@ -37,6 +37,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
@@ -125,8 +128,7 @@ fun AuraCheckbox(
 
     // State Precedence: Disabled > Error > Pressed > Checked / Indeterminate / Unchecked
     val targetFillColor = when {
-        !enabled && isMarked -> colors.interaction.disabledContainer
-        !enabled -> Color.Transparent
+        !enabled -> colors.interaction.disabledContainer
         isError && isMarked -> colors.status.error.solid
         isMarked -> colors.brand.primary
         else -> colors.surface.default
@@ -164,7 +166,7 @@ fun AuraCheckbox(
     val pressOverlay = when {
         !isInteractive -> Color.Transparent
         isPressed -> colors.interaction.pressedOverlay
-        isHovered -> colors.interaction.pressedOverlay.copy(alpha = 0.06f)
+        isHovered -> colors.interaction.hoveredOverlay
         else -> Color.Transparent
     }
 
@@ -180,7 +182,11 @@ fun AuraCheckbox(
             onClick = { onCheckedChange(!checked) },
         )
     } else {
-        Modifier
+        // Display-only checkbox: still announce Role.Checkbox and its state, with no click action.
+        Modifier.semantics {
+            role = Role.Checkbox
+            this.toggleableState = toggleableState
+        }
     }
 
     val checkPath = remember { Path() }
@@ -203,7 +209,7 @@ fun AuraCheckbox(
             contentAlignment = Alignment.Center,
         ) {
             if (glyphProgress > 0.01f) {
-                Canvas(modifier = Modifier.size(CheckboxVisualSize)) {
+                Canvas(modifier = Modifier.auraPart(PartSpecId, "checkmark").size(CheckboxVisualSize)) {
                     val strokeWidth = 2.dp.toPx()
                     if (checkboxState == AuraCheckboxState.Indeterminate) {
                         val centerY = size.height / 2f
@@ -262,14 +268,17 @@ fun AuraCheckbox(
         }
         Row(
             modifier = modifier
+                .auraPart(PartSpecId, "root")
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = MinCheckboxTouchTarget)
                 .then(toggleModifier)
-                .padding(vertical = 6.dp),
-            verticalAlignment = if (description == null) Alignment.CenterVertically else Alignment.Top,
+                // Top-aligned so the indicator stays on the first line when the label wraps (§7);
+                // a single-line row still centers: 12 + 24 (bodyLarge line) + 12 = 48dp.
+                .padding(vertical = if (description == null) 12.dp else 6.dp),
+            verticalAlignment = Alignment.Top,
         ) {
             Box(
-                modifier = Modifier.padding(top = if (description == null) 0.dp else 2.dp),
+                modifier = Modifier.padding(top = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 checkboxVisual()
@@ -281,6 +290,7 @@ fun AuraCheckbox(
             ) {
                 AuraText(
                     text = label,
+                    modifier = Modifier.auraPart(PartSpecId, "label"),
                     style = typography.bodyLarge.copy(
                         textDecoration = if (shouldStrike) TextDecoration.LineThrough else TextDecoration.None,
                     ),
@@ -289,6 +299,7 @@ fun AuraCheckbox(
                 if (description != null) {
                     AuraText(
                         text = description,
+                        modifier = Modifier.auraPart(PartSpecId, "description"),
                         style = typography.bodySmall,
                         color = if (!enabled) colors.content.disabled else colors.content.secondary,
                     )

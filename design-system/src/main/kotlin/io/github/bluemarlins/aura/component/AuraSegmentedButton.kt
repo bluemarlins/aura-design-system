@@ -100,7 +100,9 @@ fun AuraSegmentedButton(
     fullWidth: Boolean = true,
     optionIcons: List<(@Composable () -> Unit)?>? = null,
 ) {
-    if (options.isEmpty()) return
+    require(options.size in 2..5) {
+        "AuraSegmentedButton needs 2 to 5 options (SEG-RULE-001); use AuraChipButton for more. Was ${options.size}."
+    }
 
     val hasSelection = selectedIndex in options.indices
     val safeSelectedIndex = if (hasSelection) selectedIndex else -1
@@ -235,7 +237,7 @@ fun AuraSegmentedButton(
                 val segmentOverlay = when {
                     !enabled -> Color.Transparent
                     isPressed && !isSelected -> colors.interaction.pressedOverlay
-                    isHovered && !isSelected -> colors.interaction.pressedOverlay.copy(alpha = 0.06f)
+                    isHovered && !isSelected -> colors.interaction.hoveredOverlay
                     else -> Color.Transparent
                 }
 

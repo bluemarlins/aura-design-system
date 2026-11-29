@@ -16,9 +16,10 @@ Defines the **Containment Component Taxonomy** and the **Surface Separation Prin
 | Component | Role | Representative Usage Across Target Apps |
 |---|---|---|
 | `AuraCard` | Grouped surface container (`Elevated`, `Filled`, `Outlined`, `Glass`) with optional interactive click | Holdings summary (**Finance**), Tasting log entry (**Drink Diary**), Agenda block (**Planner**), Glass widget (**Launcher**) |
-| `AuraListItem` | Structured single/multi-line row inside lists or settings sheets *(Planned)* | Transaction rows (**Finance**), Preference toggles (**Settings**) |
-| `AuraBottomSheet` | Modal or docked bottom overlay sheet *(Planned)* | Quick log entry (**Drink Diary**), Account filter sheet (**Finance**) |
-| `AuraDialog` | High-priority modal decision / alert container | Destructive delete confirmation, Quick edit form |
+| [`AuraListItem`](aura-list-item.md) | Structured one-, two-, or three-line row inside lists, cards, or sheets | Transaction rows (**Finance**), Preference toggles (**Settings**) |
+| [`AuraBottomSheet`](aura-bottom-sheet.md) | Modal sheet over a scrim (`AuraBottomSheet`) or docked panel (`AuraStandardBottomSheet`) | Quick log entry (**Drink Diary**), Account filter sheet (**Finance**) |
+| [`AuraDialog`](aura-dialog.md) | High-priority modal decision / alert container |
+| [`AuraDropdownMenu`](aura-dropdown-menu.md) | Anchored overflow / filter menu with sections and single-choice checks | Sort menu (**Finance**), cellar filter (**Drink Diary**) | Destructive delete confirmation, Quick edit form |
 | `AuraDivider` | Subtle `1dp` hairline separator (`border.subtle`, `default`, `strong`) | Section breaks inside dense cards, detail views, or lists |
 
 ---
@@ -32,4 +33,4 @@ Defines the **Containment Component Taxonomy** and the **Surface Separation Prin
   - Use `Filled` (`surface.sunken`) cards on `surface.default` sheets or secondary callout blocks where softer grouping is desired.
   - Reserve `Glass` (`surface.floating`, `AuraElevation.level1`) exclusively for **Home Launcher** wallpaper-backed widgets (the scoped `AuraCardVariant.Glass` exception to `VIS-RULE-001`)—never inside scrollable inline lists or workspace forms.
 - **`CNT-RULE-004` (Flat Canvas Protection for Writing):** Do not trap long-form `Paperless` diary writing (`My Planner`) inside small padded boxes; reserve cards for discrete summarized records and grouped controls.
-- **`CNT-RULE-005` (Planned Sheet Governance — `AuraBottomSheet`):** Future `AuraBottomSheet` belongs to the `spatial` layer (`AuraElevation.level4`, `24dp` / `scrimAlpha = 0.56f`), supports `Solid` and `Glass` (falling back to `Solid` under Reduced Transparency while maintaining `>= 4.5:1` contrast), and defaults to `Expressive` spatial entry/exit with interruptible gesture-driven drag continuity (`MOT-RULE-004`).
+- **`CNT-RULE-005` (Sheet Governance — `AuraBottomSheet`):** `AuraBottomSheet` belongs to the `spatial` layer (`AuraElevation.level4`, `24dp` / `scrimAlpha = 0.56f`), supports `Solid` and `Glass` (falling back to `Solid` under Reduced Transparency while maintaining `>= 4.5:1` contrast), and defaults to `Expressive` spatial entry/exit with interruptible gesture-driven drag continuity (`MOT-RULE-004`).

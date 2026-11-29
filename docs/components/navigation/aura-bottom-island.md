@@ -13,15 +13,17 @@ platforms:
   web: "@aura-ds/react.AuraBottomIsland (planned)"
 tokens:
   - "colors.surface.floating"
-  - "colors.content.primary"
   - "colors.content.secondary"
   - "colors.brand.primary"
-  - "colors.brand.onPrimary"
-  - "colors.border.subtle"
   - "colors.interaction.selectedContainer"
-  - "colors.interaction.scrim"
-  - "typography.labelMedium"
+  - "glass.frostedTint"
+  - "glass.blurRadius"
   - "typography.labelSmall"
+  - "motion.spatialSpring"
+  - "motion.elasticStretchSpring"
+  - "motion.iconSpring"
+  - "motion.selectedIconScale"
+  - "motion.glassPressedScale"
   - "motion.pressInSpring"
   - "motion.pressOutSpring"
   - "motion.stateChangeDurationMillis"
@@ -88,7 +90,7 @@ Apps with 3–5 top-level destinations need persistent, thumb-reachable navigati
 | `tabIcon` / `tabLabel` | `icon` / `selectedIcon` and `label` of a tab | Yes | Merged into `tab` |
 | `activeIndicator` | Sliding glass lens under the selected tab (`SlidingGlassLensIndicator`) | Yes | Decorative |
 | `splitAction` | `60dp` circular action island (`splitActionIcon`) | No | `Role.Button` (`splitActionLabel`) |
-| `metaballBridge` | `LiquidMetaballBridge` linking `root` and `splitAction` when `isActionSplit = false` | Conditional | Decorative |
+| `metaballBridge` | `LiquidMetaballBridge` neck linking `root` and `splitAction` while the split animates (`LIQUID` only) | Conditional | Decorative |
 
 ---
 
@@ -108,18 +110,19 @@ sizes:
 ```
 <!-- QUICK-SPEC:END -->
 
-- **Outer Margins:** `20dp` horizontal, `16dp` above `WindowInsets.navigationBars`.
+- **Outer Margins:** `20dp` horizontal (`12dp` on `ExtraSmall`), `16dp` bottom. The island does not pad for `WindowInsets.navigationBars` itself: host it in the `bottomBar` slot of `FloatingGlassScaffold` (or `AuraScaffold`), which applies the navigation-bar inset and draws the bottom legibility scrim.
 - **Main Navigation Capsule:** `60dp` height, `RoundedCornerShape(50)`, `>= 48 × 48dp` per-tab hit area.
-- **Split Action Island:** `60 × 60dp` circle separated by `10dp` when `isActionSplit = true`, fused/linked by `LiquidMetaballBridge` when transitioning with `isActionSplit = false`.
+- **Split Action Island:** `60 × 60dp` circle separated by `10dp` when `isActionSplit = true`. Setting `isActionSplit = false` merges the action back into the island: the gap and circle shrink to `0` on `elasticStretchSpring()` while `LiquidMetaballBridge` (`LIQUID`) draws the closing liquid neck, and the action is removed once fully merged. There is no persistent fused state.
+- **Minimize mode (`AuraAdaptiveBarState.minimizeOnScrollDown = true`):** on scroll-down the island shrinks toward `48dp` height, `44dp` side margin, and `420dp` max width; labels fade out by `55%` and are removed past `82%`, leaving icon-only tabs. Tapping a tab or the split action calls `expandFromMinimized()`.
 - **Dual Materiality (`GlassStyle.FROSTED` / `GlassStyle.LIQUID`):**
-  - **`FROSTED`:** `28dp` blur + `1.3x` saturation boost, adaptive Light/Dark tint, `1dp` diagonal specular border, dual key + ambient shadow (`Y +10dp`, `24dp` blur, `15%` alpha).
+  - **`FROSTED`:** `AuraTheme.glass.blurRadius` (`26dp`) blur + `1.3x` saturation boost, adaptive Light/Dark tint, `1dp` diagonal specular border, dual key + ambient shadow (`Y +10dp`, `24dp` blur, `15%` alpha).
   - **`LIQUID`:** `8dp` edge bevel convex refraction (`RuntimeShader` API 33+ with Canvas fallback), `~1.2dp` RGB dispersion, `6dp` Fresnel inner volume glow, Gooey Metaball bridge (`LiquidMetaballBridge`), and velocity-coupled **Elastic Squish & Stretch** on the sliding active tab indicator.
 
 ---
 
 ## 4. State Precedence & Behavior
 
-**State Precedence:** `Pressed (0.92x scale)` > `Transitioning (Sliding + Liquid Squish & Stretch)` > `Selected (Filled + Label)` > `Unselected (Outlined @ 60% alpha)`.
+**State Precedence:** `Pressed (glassPressedScale, 0.95x)` > `Transitioning (Sliding + Liquid Squish & Stretch)` > `Selected (Filled + Label)` > `Unselected (Outlined @ 60% alpha)`.
 
 ---
 
@@ -127,7 +130,7 @@ sizes:
 
 | Element | `GlassStyle.FROSTED` | `GlassStyle.LIQUID` |
 |---|---|---|
-| Island Surface Tint | Light `White 72%` / Dark `#1E1E22 68%` over `28dp` blur | Light `White 56%` / Dark `#1E1E22 52%` over soft-blurred AGSL lens |
+| Island Surface Tint | `AuraTheme.glass.frostedTint` over `AuraTheme.glass.blurRadius` (`26dp`) | Liquid tint (lighter than frosted) over the soft-blurred AGSL lens |
 | Specular Rim | Diagonal `1dp` `White 55% -> 8%` stroke | Diagonal `1dp` specular + `6dp` Fresnel inner glow (`White 35%`) |
 | Sliding Active Pill | `brand.primary @ 0.16f` / `interaction.selectedContainer` | Translucent convex lens pill + `border.subtle` highlight |
 | Selected Tab Icon & Label | `brand.primary` / `content.primary`, `typography.labelSmall` | High-contrast Filled icon (`content.primary` / `brand.primary`) + expanded label |
@@ -141,9 +144,9 @@ sizes:
 
 Consumes `AuraTheme.motion` (`Expressive` track recommended for floating island chrome) and interruptible spring curves (`Linear` curves prohibited):
 
-1. **Interactive Press Scale:** Holding any tab or the Split Action island compresses smoothly to `0.92x` via `AuraTheme.motion.pressInSpring()` and rebounds on release with `AuraTheme.motion.spatialSpring()`.
+1. **Interactive Press Scale:** Holding any tab or the Split Action island runs the shared Glass press, `Modifier.fluidPressScale`: it compresses to `motion.glassPressedScale` (`0.95x`) with the gel stretch and touch glow via `pressInSpring()`, and rebounds on `pressOutSpring()`.
 2. **Sliding Active Indicator:** Animates horizontally between tab centers with `AuraTheme.motion.spatialSpring()`.
-3. **Elastic Squish & Stretch (`AuraMaterial.LiquidGlass` / legacy `GlassStyle.LIQUID`):** During indicator travel between indices, horizontal stretch scales smoothly via `AuraTheme.motion.elasticStretchSpring()` mid-flight and gently squishes upon settling into the destination slot.
+3. **Elastic Squish & Stretch (`AuraMaterial.LiquidGlass` / legacy `GlassStyle.LIQUID`):** The active pill stretches horizontally and squishes vertically in proportion to the indicator's instantaneous `spatialSpring()` velocity, so the deformation peaks mid-flight and relaxes as it settles into the destination slot. The island itself stretches with the velocity of the split animation.
 4. **Gooey Metaball Split/Merge:** Toggling `isActionSplit` animates the gap (`0dp <-> 10dp`) with an elastic bridge (`LiquidMetaballBridge`) whose concave liquid neck snaps cleanly past break threshold.
 5. **Reduced Motion (`ANIMATOR_DURATION_SCALE == 0f`):** Replaces overshoot springs and squish deformation with instant `snap()` state transitions.
 
@@ -163,11 +166,12 @@ Consumes `AuraTheme.motion` (`Expressive` track recommended for floating island 
 
 ## 8. Accessibility & Guardrails
 
-- [ ] Each navigation tab registers `Role.Tab` via `Modifier.selectable` inside a `Modifier.selectableGroup()` container.
-- [ ] Split Action circular capsule exposes `Role.Button` with non-empty `contentDescription` (`splitActionLabel`).
-- [ ] All interactive tab targets and the Split Action capsule enforce at least `48dp × 48dp` touch bounds.
-- [ ] Selected vs. unselected distinction pairs color change (`brand.primary`) with structural indicator pill, icon style (`Filled` vs. `Outlined`), and visible text label.
-- [ ] **Reduced Transparency & Contrast (`VIS-RULE-003`–`004`):** Maintains `>= 4.5:1` label contrast (`>= 3:1` icons/borders) over blurred backdrops and degrades cleanly to opaque `AuraMaterial.Solid` (`colors.surface.floating`) via `AuraTheme.effectiveMaterial(...)` when Reduced Transparency, Battery Saver, or High-Contrast Text is enabled.
+- **Role / state:** each navigation tab registers `Role.Tab` and `selected` via `Modifier.selectable` inside a `Modifier.selectableGroup()` container.
+- **Single announcement:** while the label is visible, the tab icon has no `contentDescription`, so TalkBack reads the tab name once; once minimize mode removes the labels, the icon carries `item.label`.
+- **Split Action:** the circular capsule exposes `Role.Button` with a non-empty `contentDescription` (`splitActionLabel`).
+- **Touch target:** every tab and the Split Action capsule enforce at least `48dp × 48dp` touch bounds.
+- **Not color alone:** selected vs. unselected pairs the color change (`brand.primary`) with the indicator pill, icon style (`Filled` vs. `Outlined`), and the visible label.
+- **Reduced Transparency & Contrast (`VIS-RULE-003`–`004`):** Maintains `>= 4.5:1` label contrast (`>= 3:1` icons/borders) over blurred backdrops and degrades cleanly to opaque `AuraMaterial.Solid` (`colors.surface.floating`) via `AuraTheme.effectiveMaterial(...)` when Reduced Transparency, Battery Saver, or High-Contrast Text is enabled.
 
 ---
 

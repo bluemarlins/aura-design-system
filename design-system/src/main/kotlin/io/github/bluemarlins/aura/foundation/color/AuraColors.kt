@@ -90,5 +90,7 @@ data class AuraColors(
         val onSelected: Color,
         val disabledContainer: Color,
         val scrim: Color,
+        /** Pointer hover state layer, lighter than [pressedOverlay]. */
+        val hoveredOverlay: Color = pressedOverlay.copy(alpha = 0.06f),
     )
 }

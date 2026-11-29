@@ -85,8 +85,8 @@ After an action, users need brief, non-blocking confirmation (optionally with Un
 | Part ID | Responsibility | Required | Semantics Owner |
 |---|---|---|---|
 | `host` | `AuraSnackbarHost` slot that shows one snackbar at a time from `AuraSnackbarHostState` | Yes | Inherited |
-| `root` | Capsule surface (`shapes.medium`, `Solid` or `Glass`) | Yes | `liveRegion = Polite` |
-| `message` | One- or two-line feedback text | Yes | Announced by live region |
+| `root` | Capsule surface (`shapes.medium`, `Solid` or `Glass`), `48dp` minimum height, `560dp` maximum width | Yes | `liveRegion = Polite` |
+| `message` | Feedback text, 1 to 3 lines (`maxLines = 3`, ellipsis) | Yes | Announced by live region |
 | `action` | Optional text action (`actionLabel`) | No | `Role.Button` |
 
 ---
@@ -121,7 +121,9 @@ After an action, users need brief, non-blocking confirmation (optionally with Un
 | Element | Variant / Material | Light / Dark Semantic Token |
 |---|---|---|
 | Surface Container | `Solid` (`Neutral` / Status) | `surface.inverse` / `status.{success,warning,error}.solid` + `elevation.level3` |
-| Surface Container | `Glass` | `GlassSurface(FROSTED)` + `elevation.level3` |
+| Surface Container | `Glass` | `GlassSurface(material = Glass)` + `elevation.level3` |
+| Surface Border | `Solid` `Neutral` / `Solid` status | `1dp` `border.subtle` / `1dp` matching `status.*.solid` (invisible against the fill) |
+| Surface Border | `Glass` `Neutral` / `Glass` status | Glass specular rim / `1.5dp` `status.{success,warning,error}.solid` rim, so the variant stays visible while text keeps `content.primary` contrast |
 | Message Text | `Solid` / `Glass` | `content.inverse` (`onSolid`) / `content.primary` + `typography.bodyMedium` |
 | Action Button | `Solid` / `Glass` | `content.inverse` (`onSolid`) / `brand.primary` + `typography.labelMedium` |
 | Corner Shape | `All` | `AuraTheme.shapes.medium` (`12dp`) |
@@ -134,7 +136,7 @@ Consumes `AuraTheme.motion`:
 
 1. **Entrance & Exit:** `AuraSnackbarHost` animates appearance with `fadeIn(motion.enterSpec()) + slideInVertically(motion.spatialSpring())` and dismissal with `fadeOut(motion.exitSpec()) + slideOutVertically(motion.exitSpec())`.
 2. **Action Press Feedback:** Action button compresses tactilely with `motion.pressInSpring()` / `motion.pressOutSpring()` and `motion.pressedScaleGhost`.
-3. **Reduced Motion:** Resolves spatial slides and press compression immediately with `snap()` when `AuraTheme.motion.reduceMotion` is `true` while preserving polite `LiveRegionMode` announcement.
+3. **Reduced Motion (`MOT-RULE-007`):** When `AuraTheme.motion.reduceMotion` is `true`, the slide is removed and Show / Hide become an opacity-only `motion.reducedFadeSpec()` crossfade (`120ms`); the action press compression snaps. The polite `LiveRegionMode` announcement is unchanged.
 
 ---
 
@@ -220,7 +222,29 @@ fun AuraSnackbar(
     material: AuraMaterial = AuraMaterial.Solid,
     shape: Shape = AuraTheme.shapes.medium,
 )
+
+@Stable
+interface AuraSnackbarData {
+    val visuals: AuraSnackbarVisuals
+    fun performAction()
+    fun dismiss()
+}
+
+@Stable
+class AuraSnackbarHostState {
+    var currentSnackbarData: AuraSnackbarData? // private set
+    suspend fun showSnackbar(
+        message: String,
+        actionLabel: String? = null,
+        duration: AuraSnackbarDuration = AuraSnackbarDuration.Short,
+        variant: AuraSnackbarVariant = AuraSnackbarVariant.Neutral,
+    ): AuraSnackbarResult
+    suspend fun showSnackbar(visuals: AuraSnackbarVisuals): AuraSnackbarResult
+    fun dismissCurrent()
+}
 ```
+
+`showSnackbar` suspends until the snackbar is dismissed (timeout, `dismissCurrent()`, or `AuraSnackbarData.dismiss()`) or its action runs; concurrent calls queue behind a mutex so only one snackbar shows at a time.
 <!-- API:ANDROID:END -->
 
 ### 9.2 iOS (SwiftUI Reference)

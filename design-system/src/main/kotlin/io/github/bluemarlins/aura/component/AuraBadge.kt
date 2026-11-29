@@ -1,7 +1,7 @@
 package io.github.bluemarlins.aura.component
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +38,13 @@ import io.github.bluemarlins.aura.foundation.theme.AuraColorMode
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
 
 private const val PartSpecId = "aura.component.badge"
+private const val DefaultDotContentDescription = "Unread status indicator"
+
+/** Cutout ring between a `Dot` and its anchor. */
+private val DotRingWidth = 1.5.dp
+
+/** Cutout ring around a solid count pill. */
+private val PillRingWidth = 1.dp
 
 /**
  * Semantic tone variants for [AuraBadge].
@@ -114,6 +124,7 @@ fun AuraBadge(
     maxCount: Int = 99,
     variant: AuraBadgeVariant = AuraBadgeVariant.Brand,
     size: AuraBadgeSize = AuraBadgeSize.Medium,
+    contentDescription: String? = null,
 ) {
     val colors = AuraTheme.colors
     val typography = AuraTheme.typography
@@ -143,11 +154,18 @@ fun AuraBadge(
         animationSpec = if (reducedMotion) snap() else tween(durationMillis = motion.stateChangeDurationMillis),
         label = "AuraBadgeContent",
     )
-    val presenceScale by animateFloatAsState(
-        targetValue = if (size == AuraBadgeSize.Dot || displayText != null) 1f else motion.presenceEnterScale,
-        animationSpec = if (reducedMotion) snap() else motion.selectionSpring(),
-        label = "AuraBadgeScale",
-    )
+    // §6: an appearing badge scales in from presenceEnterScale on selectionSpring.
+    val presence = remember { Animatable(if (reducedMotion) 1f else motion.presenceEnterScale) }
+    LaunchedEffect(Unit) {
+        presence.animateTo(1f, motion.selectionSpring())
+    }
+    val presenceScale = presence.value
+    // A caller-supplied description replaces the visible text for screen readers ("3 unread").
+    val descriptionModifier = if (contentDescription != null) {
+        Modifier.clearAndSetSemantics { this.contentDescription = contentDescription }
+    } else {
+        Modifier
+    }
 
     if (size == AuraBadgeSize.Dot || displayText == null) {
         Box(
@@ -160,9 +178,9 @@ fun AuraBadge(
                 }
                 .clip(CircleShape)
                 .background(containerColor)
-                .border(1.5.dp, targetPalette.cutoutStroke, CircleShape)
+                .border(DotRingWidth, targetPalette.cutoutStroke, CircleShape)
                 .semantics {
-                    contentDescription = "Unread status indicator"
+                    this.contentDescription = contentDescription ?: DefaultDotContentDescription
                 },
         )
         return
@@ -191,16 +209,17 @@ fun AuraBadge(
     val shape = when (size) {
         AuraBadgeSize.Dot -> CircleShape
         AuraBadgeSize.Small -> CircleShape
-        AuraBadgeSize.Medium -> AuraTheme.shapes.small
+        AuraBadgeSize.Medium -> CircleShape
     }
     val textStyle = when (size) {
         AuraBadgeSize.Dot, AuraBadgeSize.Small -> typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
-        AuraBadgeSize.Medium -> typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+        AuraBadgeSize.Medium -> typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
     }
 
     Box(
         modifier = modifier
             .auraPart(PartSpecId, "root")
+            .then(descriptionModifier)
             .defaultMinSize(minWidth = minWidth, minHeight = minHeight)
             .graphicsLayer {
                 scaleX = presenceScale
@@ -210,7 +229,7 @@ fun AuraBadge(
             .background(containerColor)
             .then(
                 if (solidEmphasis) {
-                    Modifier.border(1.dp, targetPalette.cutoutStroke, shape)
+                    Modifier.border(PillRingWidth, targetPalette.cutoutStroke, shape)
                 } else {
                     Modifier
                 },

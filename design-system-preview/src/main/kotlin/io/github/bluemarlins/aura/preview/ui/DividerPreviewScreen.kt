@@ -117,6 +117,7 @@ fun DividerPreviewScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            DividerThicknessSpecimen()
         }
     }
 }

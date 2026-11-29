@@ -65,11 +65,11 @@ Users need to switch immediately between 2–5 mutually exclusive views or modes
 
 - Additive multi-filter selection or tasting attribute tags -> use `AuraChipButton`.
 - Global top-level application tabs -> use dedicated navigation tabs / `AuraNavigationBar`.
-- Binary on/off setting inside preferences -> use `AuraSwitch` (`planned`).
+- Binary on/off setting inside preferences -> use `AuraSwitch`.
 
 ### Context Rules
 
-- **`SEG-RULE-001` (2 to 5 Mutually Exclusive Options)**: Always use `AuraSegmentedButton` for **2 to 5 fixed, peer, mutually exclusive choices**. If selections are non-exclusive (multi-select) or exceed 5 items, use `AuraChipButton` strips instead. When "not chosen yet" is a valid state (an unanswered question, an optional field), pass a `selectedIndex` outside `options.indices` (e.g. `-1`): no segment is selected and the thumb is hidden until the user picks one.
+- **`SEG-RULE-001` (2 to 5 Mutually Exclusive Options)**: Always use `AuraSegmentedButton` for **2 to 5 fixed, peer, mutually exclusive choices**. If selections are non-exclusive (multi-select) or exceed 5 items, use `AuraChipButton` strips instead. The Android implementation enforces the range with `require(options.size in 2..5)`. When "not chosen yet" is a valid state (an unanswered question, an optional field), pass a `selectedIndex` outside `options.indices` (e.g. `-1`): no segment is selected and the thumb is hidden until the user picks one.
 - **`SEG-RULE-002` (Concise Equal-Width Labels)**: Keep each option label short (`1` word or `<= 8` characters, e.g., `"1M"`, `"Wine"`, `"Week"`) so equal-width segments never truncate awkwardly across narrow devices.
 - **`SEG-RULE-003` (Immediate Screen Effect, Never Form Submit or Top-Level Tabs)**: Selecting a segment updates the active viewport immediately; do not use `AuraSegmentedButton` as primary app-wide destination navigation (`AuraNavigationBar`) or destructive/save form commands (`AuraButton`).
 - **`SEG-RULE-004` (Accessible Touch Height)**: Regardless of slim visual track heights (`Small` `32dp`, `Medium` `40dp`), each segment enforces a `>= 48dp` interactive touch height centered cleanly around the capsule track.
@@ -142,7 +142,7 @@ sizes:
 
 1. **`Surface`** — Default recessed pill track (`surface.sunken`) paired with a crisp elevated sliding thumb (`surface.floating` + `2dp` subtle shadow and active `content.primary` text).
 2. **`Outlined`** — Clean transparent/default track framed by a `1dp` hairline border (`border.default`) and brand-tinted selected thumb (`interaction.selectedContainer` / `interaction.onSelected`).
-3. **`Glass`** — Frosted translucent track (`surface.floating @ 0.72 alpha`, `border.subtle`) with solid/bright selected pill (`brand.primary` / `brand.onPrimary`) built for wallpaper/3D canvases and floating headers.
+3. **`Glass`** — Frosted translucent track (`surface.floating @ 0.72 alpha`, `border.subtle`) with solid/bright selected pill (`brand.primary` / `brand.onPrimary`) built for wallpaper/3D canvases and floating headers. `AuraSegmentedButton` is a `content`-layer component, so `Glass` is a translucent tint only: it does not blur the backdrop, does not call `GlassSurface`, and does not follow `AuraTheme.material`.
 
 ### Sizes (`AuraSegmentedSize`)
 
@@ -160,7 +160,7 @@ sizes:
 2. **Pressed (Segment)**: Individual pressed segment content scales cleanly using `pressedScaleDefault` (`0.96f`) while latched for `minPressDurationMillis`, plus subtle `interaction.pressedOverlay` tint.
 3. **Selected (`index == selectedIndex`)**: Sliding thumb indicator aligns under the active option; active text/icon transitions smoothly to active token colors.
 4. **No selection (`selectedIndex !in options.indices`)**: The thumb fades out where it last rested and every segment uses inactive colors. The first pick fades the thumb in under that segment instead of sliding it.
-5. **Focused / Hovered**: Keyboard focus draws `2dp` `border.focus` ring inside the segment bounds; pointer hover lightly tints inactive segments.
+5. **Focused / Hovered**: Keyboard focus draws `2dp` `border.focus` ring inside the segment bounds; pointer hover adds the `interaction.hoveredOverlay` state layer to inactive segments.
 6. **Default**: Resting unselected segment colors over track.
 
 ---

@@ -324,6 +324,7 @@ fun FeedbackProgressSnackbarPreviewScreen(
                         }
                     }
                 }
+                SnackbarCoverageSpecimen(hostState = snackbarHostState)
             }
 
             if (initialFocusSnackbar) {

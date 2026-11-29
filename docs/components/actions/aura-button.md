@@ -5,7 +5,7 @@ category: "actions"
 status: "ready"
 version: "0.2.0"
 layer: "content"
-material_allowed: ["Solid", "Glass"]
+material_allowed: ["Solid"]
 motion_track: "Standard"
 platforms:
   android: "io.github.bluemarlins.aura.component.AuraButton"
@@ -172,7 +172,11 @@ $$\text{Loading} \succ \text{Disabled} \succ \text{Pressed} \succ \text{Focused}
    - Uses `interaction.disabledContainer` (or `Transparent` for `Outline`/`Ghost`) and `content.disabled`.
 3. **`Pressed`:**
    - Applies `brand.primaryPressed` for `Primary` or composites `interaction.pressedOverlay` over the rest container for other variants.
-4. **Duplicate-Click Prevention (`debounceIntervalMs`):**
+4. **`Focused` (keyboard / D-pad focus):**
+   - Draws a `2dp` `border.focus` ring on `root`, replacing the `Outline` border while focused. Press feedback still applies on top.
+5. **`Hovered` (pointer hover, not pressed):**
+   - Composites `interaction.hoveredOverlay` over the rest container on `root`.
+6. **Duplicate-Click Prevention (`debounceIntervalMs`):**
    - Defaults to `400ms` monotonic uptime debounce so rapid double taps cannot trigger duplicate saves or transactions. Passing `0L` opts out when immediate repeat taps are intentional.
 
 ---
@@ -202,6 +206,8 @@ $$\text{Loading} \succ \text{Disabled} \succ \text{Pressed} \succ \text{Focused}
 | `root` (bg) | `Primary` / `Secondary` / `Destructive` | `Disabled` | `colors.interaction.disabledContainer` |
 | `root` (bg) | `Outline` / `Ghost` | `Disabled` | `Transparent` |
 | `label` | `*` | `Disabled` | `colors.content.disabled` |
+| `root` (border) | `*` | `Focused` | `2dp` `colors.border.focus` |
+| `root` (overlay) | `*` | `Hovered` | `colors.interaction.hoveredOverlay` over the rest container |
 | `label` (type) | `Small` | `*` | `typography.labelMedium` (`13sp / 18sp`, `SemiBold`) |
 | `label` (type) | `Medium` / `Large` | `*` | `typography.labelLarge` adapted (`14sp/20sp` Medium, `16sp/22sp` Large, `SemiBold`) |
 

@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -56,6 +56,8 @@ import kotlin.math.roundToLong
 private val NumberFieldCornerRadius = 10.dp
 private val NumberFieldMinHeight = 48.dp
 private const val PartSpecId = "aura.component.number-field"
+private val StepperTouchTarget = 48.dp
+private val StepperVisualSize = 40.dp
 
 internal fun sanitizeNumericText(
     raw: String,
@@ -187,6 +189,8 @@ fun AuraNumberField(
     allowDecimals: Boolean = true,
     formatThousands: Boolean = false,
     interactionSource: MutableInteractionSource? = null,
+    decreaseContentDescription: String = "Decrease",
+    increaseContentDescription: String = "Increase",
 ) {
     val colors = AuraTheme.colors
     val typography = AuraTheme.typography
@@ -198,6 +202,8 @@ fun AuraNumberField(
     val allowNegative = minValue == null || minValue < 0.0
 
     val activeFocus = enabled && !readOnly && isFocused
+    // ReadOnly outranks Error: a read-only field keeps neutral border, label, and footer tints.
+    val activeError = enabled && !readOnly && isError
     val containerColor = when (variant) {
         AuraTextFieldVariant.Outlined -> if (!enabled) colors.interaction.disabledContainer else colors.surface.default
         AuraTextFieldVariant.Filled -> if (!enabled) colors.interaction.disabledContainer else colors.surface.sunken
@@ -212,12 +218,12 @@ fun AuraNumberField(
         else -> colors.border.default
     }
     val targetBorderWidth = when (variant) {
-        AuraTextFieldVariant.Outlined -> if (activeFocus) 2.dp else 1.dp
-        AuraTextFieldVariant.Filled, AuraTextFieldVariant.Paperless -> if (activeFocus || isError) 2.dp else 1.dp
+        AuraTextFieldVariant.Outlined, AuraTextFieldVariant.Filled, AuraTextFieldVariant.Paperless ->
+            if (activeFocus || activeError) 2.dp else 1.dp
     }
     val targetLabelColor = when {
         !enabled -> colors.content.disabled
-        isError -> colors.status.error.solid
+        activeError -> colors.status.error.solid
         activeFocus -> colors.brand.primary
         else -> colors.content.secondary
     }
@@ -246,7 +252,7 @@ fun AuraNumberField(
     val footerText = errorMessage?.takeIf { it.isNotBlank() } ?: supportingText
     val footerColor = when {
         !enabled -> colors.content.disabled
-        isError -> colors.status.error.solid
+        activeError -> colors.status.error.solid
         else -> colors.content.secondary
     }
 
@@ -279,33 +285,32 @@ fun AuraNumberField(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = false) {
-                if (!errorMessage.isNullOrBlank()) {
-                    error(errorMessage)
-                }
-            },
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         if (!label.isNullOrBlank()) {
             AuraText(
                 text = label,
                 style = typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                 color = animatedLabelColor,
-                modifier = Modifier.padding(bottom = 6.dp),
+                modifier = Modifier
+                    .auraPart(PartSpecId, "label")
+                    .padding(bottom = 6.dp),
             )
         }
 
         Row(
-            modifier = boxModifier.padding(horizontal = if (showSteppers) 4.dp else 12.dp, vertical = 4.dp),
+            // Steppers bring their own 48dp touch targets, so the row drops its padding around them.
+            modifier = boxModifier.padding(
+                horizontal = if (showSteppers) 0.dp else 12.dp,
+                vertical = if (showSteppers) 0.dp else 4.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (showSteppers) {
                 NumberStepperButton(
                     symbol = "−",
-                    contentDescription = "Decrease value",
+                    partId = "decrementButton",
+                    contentDescription = decreaseContentDescription,
                     enabled = canDecrease,
                     onClick = {
                         onValueChange(
@@ -324,6 +329,7 @@ fun AuraNumberField(
             if (!prefixText.isNullOrBlank()) {
                 AuraText(
                     text = prefixText,
+                    modifier = Modifier.auraPart(PartSpecId, "prefix"),
                     style = typography.labelMedium,
                     color = if (enabled) colors.content.secondary else colors.content.disabled,
                 )
@@ -348,7 +354,13 @@ fun AuraNumberField(
                         val sanitized = sanitizeNumericText(incoming, allowDecimals, allowNegative)
                         onValueChange(sanitized)
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .auraPart(PartSpecId, "input")
+                        .fillMaxWidth()
+                        .semantics {
+                            // Error semantics live on the editable node so TalkBack reads them with the value.
+                            if (!errorMessage.isNullOrBlank()) error(errorMessage)
+                        },
                     enabled = enabled,
                     readOnly = readOnly,
                     singleLine = true,
@@ -376,6 +388,7 @@ fun AuraNumberField(
             if (!suffixText.isNullOrBlank()) {
                 AuraText(
                     text = suffixText,
+                    modifier = Modifier.auraPart(PartSpecId, "suffix"),
                     style = typography.labelMedium,
                     color = if (enabled) colors.content.secondary else colors.content.disabled,
                 )
@@ -384,7 +397,8 @@ fun AuraNumberField(
             if (showSteppers) {
                 NumberStepperButton(
                     symbol = "+",
-                    contentDescription = "Increase value",
+                    partId = "incrementButton",
+                    contentDescription = increaseContentDescription,
                     enabled = canIncrease,
                     onClick = {
                         onValueChange(
@@ -415,6 +429,7 @@ fun AuraNumberField(
 @Composable
 private fun NumberStepperButton(
     symbol: String,
+    partId: String,
     contentDescription: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -438,16 +453,12 @@ private fun NumberStepperButton(
         label = "NumberStepperScale",
     )
 
+    // 48 x 48dp touch target (§8) around a 40dp visual key. A bound-reached key keeps its
+    // surface.sunken fill and only dims the glyph (§5).
     Box(
         modifier = Modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(AuraTheme.shapes.small)
-            .background(if (enabled) colors.surface.sunken else colors.interaction.disabledContainer)
-            .border(1.dp, colors.border.subtle, AuraTheme.shapes.small)
+            .auraPart(PartSpecId, partId)
+            .size(StepperTouchTarget)
             .semantics { this.contentDescription = contentDescription }
             .clickable(
                 interactionSource = interactionSource,
@@ -458,11 +469,24 @@ private fun NumberStepperButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        AuraText(
-            text = symbol,
-            style = typography.titleMedium,
-            color = if (enabled) colors.content.primary else colors.content.disabled,
-        )
+        Box(
+            modifier = Modifier
+                .size(StepperVisualSize)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(AuraTheme.shapes.small)
+                .background(colors.surface.sunken)
+                .border(1.dp, colors.border.subtle, AuraTheme.shapes.small),
+            contentAlignment = Alignment.Center,
+        ) {
+            AuraText(
+                text = symbol,
+                style = typography.titleMedium,
+                color = if (enabled) colors.content.primary else colors.content.disabled,
+            )
+        }
     }
 }
 

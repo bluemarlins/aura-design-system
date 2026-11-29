@@ -31,13 +31,18 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -75,6 +81,14 @@ import io.github.bluemarlins.aura.foundation.theme.AuraTheme
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+private val MinTouchTarget = 48.dp
+
+/** Inset of the grouped action row inside its 42dp glass pill. */
+private val GroupedPillInset = 3.dp
+
+/** Shadow strength of a resting `TranslucentGlass` capsule; it ramps to full as content scrolls under. */
+private const val RestingGlassShadow = 0.4f
 
 enum class AuraTopAppBarStyle {
     FloatingCapsule,
@@ -129,6 +143,18 @@ data class AuraMoreMenuAction(
  * Metaball split/merge physics, and `>= 48.dp` accessible hit bounds.
  */
 @Suppress("DEPRECATION")
+/**
+ * Screen-reader labels for the built-in [FloatingTopPillBar] controls. Pass translated strings for
+ * apps whose UI language is not English.
+ */
+@Immutable
+data class AuraTopAppBarStrings(
+    val back: String = "Back",
+    val search: String = "Search",
+    val bookmark: String = "Bookmark",
+    val moreOptions: String = "More options",
+)
+
 @Composable
 fun FloatingTopPillBar(
     title: String,
@@ -145,6 +171,7 @@ fun FloatingTopPillBar(
     onBookmarkClick: (() -> Unit)? = null,
     moreMenuExpanded: Boolean = false,
     onMoreMenuExpandedChange: (Boolean) -> Unit = {},
+    strings: AuraTopAppBarStrings = AuraTopAppBarStrings(),
 ) {
     val colors = AuraTheme.colors
     val typography = AuraTheme.typography
@@ -207,7 +234,7 @@ fun FloatingTopPillBar(
                         scaleX = capsuleScale
                         scaleY = capsuleScale
                     }
-                    .semantics { contentDescription = "Back" }
+                    .semantics { contentDescription = strings.back }
                     .clickable(
                         interactionSource = backInteraction,
                         indication = null,
@@ -250,6 +277,9 @@ fun FloatingTopPillBar(
                         scaleX = s
                         scaleY = s
                         alpha = titleReveal.coerceIn(0f, 1f)
+                        // ModulateAlpha fades each draw instead of an offscreen layer clipped to these
+                        // bounds, so the glass shadow outside the pill is not cut into a rectangle.
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                         translationY = (1f - titleReveal) * -10f
                     },
                 glassStyle = glassStyle,
@@ -302,6 +332,7 @@ fun FloatingTopPillBar(
             onBookmarkClick = onBookmarkClick,
             moreMenuExpanded = moreMenuExpanded,
             onMoreClick = { onMoreMenuExpandedChange(!moreMenuExpanded) },
+            strings = strings,
         )
     }
 }
@@ -321,6 +352,7 @@ private fun GroupedRightActionCluster(
     onBookmarkClick: (() -> Unit)?,
     moreMenuExpanded: Boolean,
     onMoreClick: () -> Unit,
+    strings: AuraTopAppBarStrings,
 ) {
     val colors = AuraTheme.colors
     val gapDp = 16.dp * splitProgress
@@ -354,13 +386,12 @@ private fun GroupedRightActionCluster(
             Row(
                 modifier = Modifier
                     .height(48.dp)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = GroupedPillInset),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (onSearchClick != null) {
                     TopPillActionIconButton(
-                        contentDescription = "Search",
+                        contentDescription = strings.search,
                         onClick = onSearchClick,
                     ) {
                         PillSearchGlyph(color = colors.content.primary)
@@ -368,7 +399,7 @@ private fun GroupedRightActionCluster(
                 }
                 if (onBookmarkClick != null) {
                     TopPillActionIconButton(
-                        contentDescription = "Bookmark",
+                        contentDescription = strings.bookmark,
                         onClick = onBookmarkClick,
                     ) {
                         PillBookmarkGlyph(
@@ -378,7 +409,7 @@ private fun GroupedRightActionCluster(
                     }
                 }
                 TopPillActionIconButton(
-                    contentDescription = "More options",
+                    contentDescription = strings.moreOptions,
                     onClick = onMoreClick,
                 ) {
                     Box(modifier = Modifier.alpha(moreHandoffAlpha.coerceIn(0f, 1f))) {
@@ -421,13 +452,12 @@ private fun GroupedRightActionCluster(
                     Row(
                         modifier = Modifier
                             .height(48.dp)
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = GroupedPillInset),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         if (onSearchClick != null) {
                             TopPillActionIconButton(
-                                contentDescription = "Search",
+                                contentDescription = strings.search,
                                 onClick = onSearchClick,
                             ) {
                                 PillSearchGlyph(color = colors.content.primary)
@@ -435,7 +465,7 @@ private fun GroupedRightActionCluster(
                         }
                         if (onBookmarkClick != null) {
                             TopPillActionIconButton(
-                                contentDescription = "Bookmark",
+                                contentDescription = strings.bookmark,
                                 onClick = onBookmarkClick,
                             ) {
                                 PillBookmarkGlyph(
@@ -470,8 +500,11 @@ private fun GroupedRightActionCluster(
                     modifier = Modifier
                         .size(48.dp)
                         .fluidPressScale(moreInteraction)
-                        .graphicsLayer { alpha = moreHandoffAlpha.coerceIn(0f, 1f) }
-                        .semantics { contentDescription = "More options" }
+                        .graphicsLayer {
+                            alpha = moreHandoffAlpha.coerceIn(0f, 1f)
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        }
+                        .semantics { contentDescription = strings.moreOptions }
                         .clickable(
                             interactionSource = moreInteraction,
                             indication = null,
@@ -532,7 +565,7 @@ private fun TopPillActionIconButton(
     val debouncedClick = rememberAuraDebouncedClick(onClick = onClick, debounceIntervalMs = 220L)
     Box(
         modifier = Modifier
-            .defaultMinSize(minWidth = 30.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = MinTouchTarget, minHeight = MinTouchTarget)
             .fluidPressScale(interactionSource)
             .semantics { this.contentDescription = contentDescription }
             .clickable(
@@ -593,6 +626,7 @@ fun MorphingMorePopover(
                 .height(height)
                 .graphicsLayer {
                     alpha = clampedProgress
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
                 },
             glassStyle = glassStyle,
             shape = RoundedCornerShape(cornerRadius),
@@ -678,6 +712,7 @@ fun AuraTopAppBar(
     expandedTitle: String? = null,
     expandedSubtitle: String? = null,
     inlineExpandedTitle: Boolean = false,
+    isMenuOpen: Boolean = false,
 ) {
     if (scrollBehavior == AuraTopAppBarScrollBehavior.AdaptiveFloating) {
         AdaptiveFloatingTopAppBar(
@@ -697,6 +732,7 @@ fun AuraTopAppBar(
         )
         return
     }
+    // AdaptiveFloating owns its own Docked -> floating-pod morph, so `style` applies to the other behaviours only (§3).
 
     val colors = AuraTheme.colors
     val typography = AuraTheme.typography
@@ -730,11 +766,40 @@ fun AuraTopAppBar(
             layout.screenMarginHorizontal.coerceIn(12.dp, 24.dp)
     }
 
-    val translationYOffset by animateDpAsState(
-        targetValue = if (scrollBehavior == AuraTopAppBarScrollBehavior.EnterAlways && smoothScroll > 0.7f) (-72).dp else 0.dp,
-        animationSpec = if (reducedMotion) snap() else motion.spatialSpring(),
+    // EnterAlways follows scroll direction (§3): it hides while content moves up and returns on the
+    // first move back down. A bound AuraAdaptiveBarState supplies direction with jitter slop for long
+    // lists; otherwise the direction of scrollFraction changes is used. An open menu locks it shown (§4.3).
+    val boundState = adaptiveState?.takeIf { it.isExternallyBound }
+    var hiddenByDirection by remember { mutableStateOf(false) }
+    var lastScroll by remember { mutableFloatStateOf(clampedScroll) }
+    LaunchedEffect(clampedScroll) {
+        hiddenByDirection = when {
+            clampedScroll <= 0f -> false
+            clampedScroll > lastScroll -> true
+            clampedScroll < lastScroll -> false
+            else -> hiddenByDirection
+        }
+        lastScroll = clampedScroll
+    }
+    val enterAlwaysHidden = scrollBehavior == AuraTopAppBarScrollBehavior.EnterAlways &&
+        !isMenuOpen &&
+        clampedScroll > 0f &&
+        (boundState?.let { it.hideFraction > 0.5f } ?: hiddenByDirection)
+    val hideProgress by animateFloatAsState(
+        targetValue = if (enterAlwaysHidden) 1f else 0f,
+        animationSpec = when {
+            reducedMotion -> snap()
+            enterAlwaysHidden -> motion.floatingBarDisappearSpec()
+            else -> motion.floatingBarAppearSpec()
+        },
         label = "AuraTopAppBarEnterAlways",
     )
+    val statusBarTopPx = with(LocalDensity.current) {
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx()
+    }
+    // Pinned and EnterAlways keep the resting title; only CompactOnScroll condenses it.
+    val compactTitle = scrollBehavior == AuraTopAppBarScrollBehavior.CompactOnScroll && smoothScroll > 0.5f
+    val isFloatingStyle = style != AuraTopAppBarStyle.SurfaceDocked
 
     val barContainerColor by animateColorAsState(
         targetValue = when {
@@ -754,11 +819,27 @@ fun AuraTopAppBar(
             .fillMaxWidth()
             .statusBarsPadding()
             .graphicsLayer {
-                translationY = translationYOffset.toPx()
+                if (reducedMotion) {
+                    // Reduced Motion: no slide, just an immediate visibility toggle.
+                    alpha = 1f - hideProgress
+                } else {
+                    translationY = -hideProgress * (size.height + statusBarTopPx)
+                }
             }
             .padding(
                 horizontal = outerHorizontalMargin,
                 vertical = if (style == AuraTopAppBarStyle.SurfaceDocked) 0.dp else 8.dp,
+            )
+            // Floating bars stay sculptural on wide windows: centered, capped at TabletMaxFloatingWidth (§7).
+            .then(
+                if (isFloatingStyle) {
+                    Modifier
+                        .wrapContentWidth(Alignment.CenterHorizontally)
+                        .widthIn(max = AdaptiveBarThresholds.TabletMaxFloatingWidth)
+                        .fillMaxWidth()
+                } else {
+                    Modifier
+                },
             ),
     ) {
         when (style) {
@@ -773,7 +854,7 @@ fun AuraTopAppBar(
                         subtitle = subtitle,
                         height = barHeight,
                         centerTitle = centerTitle,
-                        compactTitle = smoothScroll > 0.5f,
+                        compactTitle = compactTitle,
                         navigationIcon = navigationIcon,
                         actions = actions,
                     )
@@ -796,13 +877,15 @@ fun AuraTopAppBar(
                         material = AuraTheme.material,
                         shape = CircleShape,
                         cornerRadiusHint = barHeight / 2f,
+                        // Resting glass reads light; shadow depth ramps in as content scrolls under it (§4.1).
+                        elevationAlphaMultiplier = RestingGlassShadow + (1f - RestingGlassShadow) * smoothScroll,
                     ) {
                         TopBarSlotRow(
                             title = title,
                             subtitle = subtitle,
                             height = barHeight,
                             centerTitle = centerTitle,
-                            compactTitle = smoothScroll > 0.5f,
+                            compactTitle = compactTitle,
                             navigationIcon = navigationIcon,
                             actions = actions,
                             modifier = Modifier.padding(horizontal = 8.dp),
@@ -831,7 +914,7 @@ fun AuraTopAppBar(
                             subtitle = subtitle,
                             height = barHeight,
                             centerTitle = centerTitle,
-                            compactTitle = smoothScroll > 0.5f,
+                            compactTitle = compactTitle,
                             navigationIcon = navigationIcon,
                             actions = actions,
                         )
@@ -846,14 +929,14 @@ fun AuraTopAppBar(
                 ) {
                     if (surface == AuraTopAppBarSurface.TranslucentGlass) {
                         GlassSurface(
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = barHeight),
                             material = AuraTheme.material,
                             shape = CircleShape,
                             cornerRadiusHint = 24.dp,
                         ) {
                             Row(
                                 modifier = Modifier
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = barHeight)
                                     .padding(horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -863,29 +946,19 @@ fun AuraTopAppBar(
                                         navigationIcon()
                                     }
                                 }
-                                if (title.isNotBlank()) {
-                                    AuraText(
-                                        text = title,
-                                        style = typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .padding(horizontal = 8.dp)
-                                            .semantics { heading() },
-                                    )
-                                }
+                                SplitTitleBlock(title = title, subtitle = if (compactTitle) null else subtitle)
                             }
                         }
 
                         GlassSurface(
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = barHeight),
                             material = AuraTheme.material,
                             shape = CircleShape,
                             cornerRadiusHint = 24.dp,
                         ) {
                             Row(
                                 modifier = Modifier
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = barHeight)
                                     .padding(horizontal = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -897,7 +970,7 @@ fun AuraTopAppBar(
                     } else {
                         Box(
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = barHeight)
                                 .shadow(elevation = AuraTheme.elevation.level1.elevation, shape = CircleShape)
                                 .clip(CircleShape)
                                 .background(barContainerColor, CircleShape)
@@ -914,23 +987,13 @@ fun AuraTopAppBar(
                                         navigationIcon()
                                     }
                                 }
-                                if (title.isNotBlank()) {
-                                    AuraText(
-                                        text = title,
-                                        style = typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .padding(horizontal = 8.dp)
-                                            .semantics { heading() },
-                                    )
-                                }
+                                SplitTitleBlock(title = title, subtitle = if (compactTitle) null else subtitle)
                             }
                         }
 
                         Row(
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = barHeight)
                                 .shadow(elevation = AuraTheme.elevation.level1.elevation, shape = CircleShape)
                                 .clip(CircleShape)
                                 .background(barContainerColor, CircleShape)
@@ -1169,6 +1232,9 @@ private fun AdaptiveFloatingTopAppBar(
                                     scaleX = s
                                     scaleY = s
                                     alpha = floatingTitleReveal.coerceIn(0f, 1f)
+                                    // Without ModulateAlpha a partly faded pill renders into an offscreen
+                                    // layer clipped to its 40dp bounds, cutting the shadow into a rectangle.
+                                    compositingStrategy = CompositingStrategy.ModulateAlpha
                                     translationY = (1f - floatingTitleReveal) * -8f
                                 },
                             material = AuraTheme.material,
@@ -1247,6 +1313,32 @@ private fun AdaptiveFloatingTopAppBar(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Title (+ optional subtitle) inside the leading `FloatingSplit` island. */
+@Composable
+private fun SplitTitleBlock(title: String, subtitle: String?) {
+    if (title.isBlank()) return
+    val colors = AuraTheme.colors
+    val typography = AuraTheme.typography
+    Column(modifier = Modifier.padding(horizontal = 8.dp)) {
+        AuraText(
+            text = title,
+            style = typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (subtitle != null) {
+            AuraText(
+                text = subtitle,
+                style = typography.labelMedium,
+                color = colors.content.secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

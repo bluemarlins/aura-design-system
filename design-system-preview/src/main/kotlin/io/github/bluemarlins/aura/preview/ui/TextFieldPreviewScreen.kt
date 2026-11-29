@@ -262,6 +262,7 @@ fun TextFieldPreviewScreen(
                             )
                         }
                     }
+                    TextFieldIconSpecimen()
                 }
             },
         )

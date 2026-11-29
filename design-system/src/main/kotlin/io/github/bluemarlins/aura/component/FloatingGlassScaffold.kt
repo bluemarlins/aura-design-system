@@ -3,6 +3,7 @@ package io.github.bluemarlins.aura.component
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -23,17 +24,38 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.bluemarlins.aura.foundation.layout.AuraHeightClass
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
@@ -123,10 +145,82 @@ fun rememberFloatingScrollProgress(
 internal val LocalScaffoldHandlesBottomHide = compositionLocalOf { false }
 
 /**
+ * Layer 3 same-window overlay entry hosted by [FloatingGlassScaffold].
+ *
+ * Rendering anchored menus in the scaffold's own window lets [GlassSurface] sample the live
+ * Layer 0 [GlassBackdropState] directly behind the menu for real Glass blur and LiquidGlass refraction.
+ */
+internal class AuraSpatialOverlayEntry(
+    val id: Any,
+    val onDismissRequest: () -> Unit,
+    val content: @Composable (hostOriginInRoot: Offset, hostSize: IntSize) -> Unit,
+)
+
+internal class AuraSpatialOverlayHost {
+    val entries = mutableStateListOf<AuraSpatialOverlayEntry>()
+
+    fun set(entry: AuraSpatialOverlayEntry) {
+        val index = entries.indexOfFirst { it.id == entry.id }
+        if (index >= 0) {
+            entries[index] = entry
+        } else {
+            entries.add(entry)
+        }
+    }
+
+    fun remove(id: Any) {
+        entries.removeAll { it.id == id }
+    }
+}
+
+internal val LocalAuraOverlayHost = compositionLocalOf<AuraSpatialOverlayHost?> { null }
+
+/** Scroll distance over which the top fading edge reaches full strength. */
+private val TopEdgeFadeRamp = 24.dp
+
+/**
+ * Top fading edge (iOS `ScrollEdgeEffectStyle.soft`): masks the content's alpha so it is invisible
+ * under the status bar and ramps back to full opacity at [fadeHeight]. Being an alpha mask rather than
+ * a colour veil, it reads the same over any background, photo or card in Light and Dark.
+ * [progress] (`0f` = off, `1f` = full) is read in the draw phase, so scrolling only redraws.
+ */
+internal fun Modifier.scrollEdgeFade(
+    fadeHeight: Dp,
+    statusBarHeight: Dp,
+    progress: () -> Float,
+): Modifier = this
+    .graphicsLayer {
+        // DstIn needs its own offscreen buffer; skip the cost while the fade is off.
+        compositingStrategy = if (progress() > 0.001f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
+    .drawWithContent {
+        drawContent()
+        val p = progress().coerceIn(0f, 1f)
+        val fadePx = fadeHeight.toPx().coerceAtMost(size.height)
+        if (p <= 0.001f || fadePx <= 0f) return@drawWithContent
+        val statusFraction = (statusBarHeight.toPx() / fadePx).coerceIn(0f, 1f)
+
+        fun maskAlpha(visible: Float) = Color.Black.copy(alpha = 1f - p * (1f - visible))
+
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to maskAlpha(0f),
+                statusFraction to maskAlpha(0f),
+                (statusFraction + (1f - statusFraction) * 0.55f) to maskAlpha(0.55f),
+                1f to maskAlpha(1f),
+                endY = fadePx,
+            ),
+            size = Size(size.width, fadePx),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+
+/**
  * Spatial 4-Layer Edge-to-Edge Scaffold:
  * - **Layer 0 (Base Canvas):** 100% full-bleed scrollable canvas recorded via [rememberGlassBackdropState]
  *   so floating bars see real scrolled content passing behind them.
- * - **Layer 1 (Edge Scrim):** Progressive protective top and bottom gradient scrims without opaque cutouts.
+ * - **Layer 1 (Edge Protection):** A top fading edge driven by content scroll offset (content dissolves under
+ *   the status bar and top chrome) and a progressive bottom gradient scrim, without opaque cutouts.
  * - **Layer 2 (Floating Chrome):** [topBar] and [bottomBar] floating cleanly above Layer 0/1, with
  *   optional synchronized show/hide via [adaptiveBarState].
  * - **Layer 3 (Transient Overlay):** Full-screen tap-to-dismiss + Morphing [overlay] slot.
@@ -154,14 +248,19 @@ fun FloatingGlassScaffold(
     } else {
         64.dp
     },
+    dismissOverlayLabel: String = "Dismiss",
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val colors = AuraTheme.colors
     val density = LocalDensity.current
     val backdropState = rememberGlassBackdropState()
+    val overlayHost = remember { AuraSpatialOverlayHost() }
+    var hostOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    var hostSize by remember { mutableStateOf(IntSize.Zero) }
+    val hasSpatialOverlay = overlayVisible || overlayHost.entries.isNotEmpty()
 
-    LaunchedEffect(overlayVisible, adaptiveBarState) {
-        adaptiveBarState?.updatePinnedFlags(menuOpen = overlayVisible)
+    LaunchedEffect(hasSpatialOverlay, adaptiveBarState) {
+        adaptiveBarState?.updatePinnedFlags(menuOpen = hasSpatialOverlay)
     }
 
     val statusTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -194,12 +293,7 @@ fun FloatingGlassScaffold(
     }
 
     val isMinimizeMode = adaptiveBarState?.minimizeOnScrollDown == true
-    val topHideFraction = if (isMinimizeMode) 0f else (adaptiveBarState?.hideFraction?.coerceIn(0f, 1f) ?: 0f)
-    val topScrimAlphaScale = if (adaptiveBarState != null) {
-        (adaptiveBarState.morphFraction * (1f - topHideFraction)).coerceIn(0f, 1f)
-    } else {
-        1f
-    }
+    val topFadeHeight = statusTopPadding + maxOf(topBarClearance, 64.dp) + 28.dp
     val bottomHideFraction = if (isMinimizeMode) {
         0f
     } else {
@@ -218,10 +312,16 @@ fun FloatingGlassScaffold(
             LocalGlassBackdropState provides backdropState,
             LocalAuraAdaptiveBarState provides adaptiveBarState,
             LocalScaffoldHandlesBottomHide provides (adaptiveBarState != null && !isMinimizeMode),
+            LocalAuraOverlayHost provides overlayHost,
         ) {
             Box(
                 modifier = modifier
                     .fillMaxSize()
+                    .onGloballyPositioned { coords ->
+                        val origin = coords.positionInRoot()
+                        if (hostOriginInRoot != origin) hostOriginInRoot = origin
+                        if (hostSize != coords.size) hostSize = coords.size
+                    }
                     .background(containerColor)
                     .then(
                         if (adaptiveBarState != null) {
@@ -241,12 +341,34 @@ fun FloatingGlassScaffold(
                         .glassBackdropSource(backdropState)
                         .background(containerColor),
                 ) {
-                    content(contentPadding)
+                    // Layer 1 (top): fading edge. Content dissolves into the container colour under the
+                    // status bar and the top chrome instead of sliding beneath them at full strength.
+                    // It is driven by the content's own scroll offset, not by the bar's morph: the bar
+                    // settles back to docked when a short scroll is released (FAB-06), while the content
+                    // stays scrolled under the status bar. The mask sits inside the captured layer so the
+                    // glass copy and the original fade together.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .scrollEdgeFade(
+                                fadeHeight = topFadeHeight,
+                                statusBarHeight = statusTopPadding,
+                                progress = {
+                                    if (adaptiveBarState == null) {
+                                        1f
+                                    } else {
+                                        val rampPx = with(density) { TopEdgeFadeRamp.toPx() }
+                                        (adaptiveBarState.scrollOffsetPx / rampPx).coerceIn(0f, 1f)
+                                    }
+                                },
+                            ),
+                    ) {
+                        content(contentPadding)
+                    }
                 }
 
-                // Layer 1: Progressive Edge Scrims (protects status bar & floating chrome contrast without cutting opaque slabs)
-                // ScrollEdgeEffectStyle.soft veil (0.90 → 0.45 → 0): it must reach past the floating pill row,
-                // otherwise scrolled text stays razor-sharp in the gaps between the pills and collides with them.
+                // Layer 1 (bottom): Progressive Edge Scrim (protects floating chrome contrast without cutting opaque slabs)
+                // ScrollEdgeEffectStyle.soft veil (0 → 0.45 → 0.90) under the bottom island.
                 val edgePeakAlpha = if (colors.isDark) {
                     (AuraTheme.elevation.level3.scrimAlpha * 2.1f).coerceIn(0f, 0.88f)
                 } else {
@@ -257,24 +379,6 @@ fun FloatingGlassScaffold(
                 } else {
                     (AuraTheme.elevation.level1.scrimAlpha * 2.4f).coerceIn(0f, 0.45f)
                 }
-                if (topScrimAlphaScale > 0.01f) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .height(statusTopPadding + maxOf(topBarClearance, 64.dp) + 28.dp)
-                            .graphicsLayer { alpha = topScrimAlphaScale }
-                            .background(
-                                Brush.verticalGradient(
-                                    0f to edgeScrimBase.copy(alpha = edgePeakAlpha),
-                                    0.55f to edgeScrimBase.copy(alpha = edgePeakAlpha * 0.9f),
-                                    0.8f to edgeScrimBase.copy(alpha = edgeMidAlpha),
-                                    1f to Color.Transparent,
-                                ),
-                            ),
-                    )
-                }
-
                 if (hasBottomIsland && (1f - bottomHideFraction) > 0.01f) {
                     val bottomScrimAlpha = ((1f - bottomHideFraction) * (1f - 0.25f * bottomMinimizeFraction)).coerceIn(0f, 1f)
                     Box(
@@ -339,14 +443,54 @@ fun FloatingGlassScaffold(
                                     alpha = AuraTheme.elevation.level1.scrimAlpha,
                                 ),
                             )
+                            // Screen readers announce the scrim as a labelled dismiss button.
                             .clickable(
                                 interactionSource = dismissInteraction,
                                 indication = null,
+                                onClickLabel = dismissOverlayLabel,
+                                role = Role.Button,
                                 onClick = onDismissOverlay,
-                            ),
+                            )
+                            .semantics { contentDescription = dismissOverlayLabel },
                     )
                 }
                 overlay(backdropState)
+
+                // Layer 3: Same-window anchored spatial overlays (e.g. AuraDropdownMenu)
+                overlayHost.entries.forEach { entry ->
+                    val focusRequester = remember(entry.id) { FocusRequester() }
+                    LaunchedEffect(entry.id) {
+                        runCatching { focusRequester.requestFocus() }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .focusRequester(focusRequester)
+                            .focusable()
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyUp &&
+                                    (event.key == Key.Back || event.key == Key.Escape)
+                                ) {
+                                    entry.onDismissRequest()
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
+                    ) {
+                        val entryDismissInteraction = remember(entry.id) { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable(
+                                    interactionSource = entryDismissInteraction,
+                                    indication = null,
+                                    onClick = entry.onDismissRequest,
+                                ),
+                        )
+                        entry.content(hostOriginInRoot, hostSize)
+                    }
+                }
             }
         }
     }

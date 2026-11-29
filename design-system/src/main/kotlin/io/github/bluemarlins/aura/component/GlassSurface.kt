@@ -29,7 +29,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,18 +69,23 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.bluemarlins.aura.foundation.elevation.AuraElevationLevel
 import io.github.bluemarlins.aura.foundation.theme.AuraColorMode
 import io.github.bluemarlins.aura.foundation.theme.AuraMaterial
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /**
  * Optical materiality preset for Aura Spatial & Floating UI surfaces.
@@ -106,6 +113,7 @@ class GlassBackdropState internal constructor(
     internal val graphicsLayer: GraphicsLayer,
 ) {
     internal var originInRoot by mutableStateOf(Offset.Zero)
+    internal var sizePx by mutableStateOf(IntSize.Zero)
     internal var hasRecorded by mutableStateOf(false)
     internal var contentDrawTick by mutableIntStateOf(0)
 
@@ -132,6 +140,9 @@ fun Modifier.glassBackdropSource(state: GlassBackdropState): Modifier = this
         val pos = coords.positionInRoot()
         if (state.originInRoot != pos) {
             state.originInRoot = pos
+        }
+        if (state.sizePx != coords.size) {
+            state.sizePx = coords.size
         }
     }
     .drawWithContent {
@@ -216,7 +227,9 @@ fun Modifier.fluidPressScale(
 
 private const val LIQUID_GLASS_AGSL = """
 uniform shader content;
-uniform float2 uSize;
+uniform float2 uSize;       // glass surface size
+uniform float2 uOrigin;     // surface top-left inside the padded backdrop layer
+uniform float2 uLayerSize;  // padded backdrop layer size (sampling bounds)
 uniform float uCornerRadius;
 uniform float uBevelPx;
 uniform float uDispersionPx;
@@ -230,9 +243,13 @@ float sdRoundBox(float2 p, float2 b, float r) {
 half4 main(float2 fragCoord) {
     float2 halfSize = max(uSize * 0.5, float2(1.0));
     float r = min(uCornerRadius, min(halfSize.x, halfSize.y));
-    float2 p = fragCoord - halfSize;
+    float2 p = fragCoord - uOrigin - halfSize;
 
     float dist = sdRoundBox(p, halfSize, r);
+    // Backdrop margin outside the surface is only sampled, never shown (clipped by the surface shape).
+    if (dist > 1.0) {
+        return content.eval(fragCoord);
+    }
     float inset = max(-dist, 0.0);
 
     float2 eps = float2(1.0, 0.0);
@@ -249,19 +266,28 @@ half4 main(float2 fragCoord) {
     float lensPower = curvature + centerDoming;
 
     float2 refracted = fragCoord - normal * (lensPower * uRefractionPx);
-    float disp = (0.08 + curvature * 1.25) * uDispersionPx;
-    float2 dispOffset = normal * disp;
+    // Dispersion is proportional to the refraction displacement (none where the lens is flat);
+    // 1.19 keeps the rim peak at 1.33 x dispersion (lensPower peaks at 1.12).
+    float2 dispOffset = normal * (lensPower * 1.19 * uDispersionPx);
 
-    float2 cR = clamp(refracted + dispOffset, float2(0.0), uSize - float2(1.0));
-    float2 cG = clamp(refracted, float2(0.0), uSize - float2(1.0));
-    float2 cB = clamp(refracted - dispOffset, float2(0.0), uSize - float2(1.0));
+    // Six spectral taps from red (outer, refracts least) to blue (inner, refracts most);
+    // the per-channel weights each sum to 1 so a flat backdrop stays neutral.
+    float2 lo = float2(0.0);
+    float2 hi = uLayerSize - float2(1.0);
+    half4 s640 = content.eval(clamp(refracted + dispOffset, lo, hi));
+    half4 s600 = content.eval(clamp(refracted + dispOffset * 0.6, lo, hi));
+    half4 s560 = content.eval(clamp(refracted + dispOffset * 0.2, lo, hi));
+    half4 s520 = content.eval(clamp(refracted - dispOffset * 0.2, lo, hi));
+    half4 s480 = content.eval(clamp(refracted - dispOffset * 0.6, lo, hi));
+    half4 s440 = content.eval(clamp(refracted - dispOffset, lo, hi));
 
-    half rCh = content.eval(cR).r;
-    half gCh = content.eval(cG).g;
-    half bCh = content.eval(cB).b;
-    half aCh = content.eval(cG).a;
-
-    half3 rgb = half3(rCh, gCh, bCh);
+    half3 rgb = s640.rgb * half3(0.45, 0.0, 0.0) +
+        s600.rgb * half3(0.40, 0.0, 0.0) +
+        s560.rgb * half3(0.15, 0.40, 0.0) +
+        s520.rgb * half3(0.0, 0.45, 0.10) +
+        s480.rgb * half3(0.0, 0.15, 0.45) +
+        s440.rgb * half3(0.0, 0.0, 0.45);
+    half aCh = (s640.a + s600.a + s560.a + s520.a + s480.a + s440.a) / 6.0;
     // Directional top-left specular + Fresnel rim illumination near curved bevel perimeter
     float lightAlignment = clamp(dot(normal, float2(-0.55, -0.83)), 0.0, 1.0);
     half fresnel = half(pow(bevelT, 1.85) * (0.14 + 0.12 * lightAlignment));
@@ -325,7 +351,9 @@ fun GlassSurface(
     val rawTint = when {
         isSolidFallback -> colors.surface.floating.copy(alpha = glass.solidFallbackAlpha)
         tintColorOverride != null -> tintColorOverride
-        requestedMaterial == AuraMaterial.Glass -> glass.frostedTint
+        // Follow the effective material: LiquidGlass downgraded to frosted Glass (API 31–32) needs the
+        // denser frosted tint, because the lighter liquid tint relies on the lens safe zone for contrast.
+        effectiveMaterial == AuraMaterial.Glass -> glass.frostedTint
         else -> glass.liquidTint
     }
     val targetTint = if (isSolidFallback) {
@@ -352,6 +380,28 @@ fun GlassSurface(
     }
     val refractionPx = remember(density, glass) { with(density) { glass.refraction.toPx() } }
 
+    // The effect layer samples Layer 0 beyond the surface bounds so the blur kernel and the edge
+    // refraction see real neighbouring content instead of CLAMP-replicated edge pixels.
+    val backdropMarginPx = when (effectiveMaterial) {
+        AuraMaterial.Solid -> 0f
+        AuraMaterial.Glass -> blurPx
+        AuraMaterial.LiquidGlass -> softLiquidBlurPx + refractionPx + dispersionPx * 1.33f
+    }
+    val backdropPadding by remember(backdropState, backdropMarginPx) {
+        derivedStateOf {
+            if (backdropState == null || !backdropState.hasRecorded) {
+                BackdropPadding.Zero
+            } else {
+                calculateBackdropPadding(
+                    marginPx = backdropMarginPx,
+                    surfaceOffset = surfacePositionInRoot - backdropState.originInRoot,
+                    surfaceSize = surfaceSizePx,
+                    backdropSize = backdropState.sizePx,
+                )
+            }
+        }
+    }
+
     val cachedRuntimeShader = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runCatching { RuntimeShader(LIQUID_GLASS_AGSL) }.getOrNull()
@@ -374,6 +424,7 @@ fun GlassSurface(
         cachedRuntimeShader,
         surfaceAlphaMultiplier,
         glass.highlightGain,
+        backdropPadding,
     ) {
         if (isSolidFallback || surfaceAlphaMultiplier <= 0.02f) {
             null
@@ -397,6 +448,7 @@ fun GlassSurface(
                                 shader = cachedRuntimeShader,
                                 widthPx = surfaceSizePx.width,
                                 heightPx = surfaceSizePx.height,
+                                padding = backdropPadding,
                                 cornerRadiusPx = cornerPx,
                                 bevelPx = bevelPx,
                                 dispersionPx = dispersionPx,
@@ -449,13 +501,26 @@ fun GlassSurface(
             )
             .clip(shape),
     ) {
-        // Real Pass-Through Backdrop Layer (isolated renderEffect so content text/icons stay razor-sharp)
+        // Real Pass-Through Backdrop Layer (isolated renderEffect so content text/icons stay razor-sharp).
+        // Inflated by [backdropPadding] so the effect samples beyond the surface; the root clip(shape) trims it.
         Box(
             modifier = Modifier
                 .matchParentSize()
+                .layout { measurable, constraints ->
+                    val pad = backdropPadding
+                    val placeable = measurable.measure(
+                        Constraints.fixed(
+                            width = constraints.maxWidth + pad.left + pad.right,
+                            height = constraints.maxHeight + pad.top + pad.bottom,
+                        ),
+                    )
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        placeable.place(-pad.left, -pad.top)
+                    }
+                }
                 .graphicsLayer {
+                    // Rectangular clip at the padded bounds keeps the effect input finite.
                     clip = true
-                    this.shape = shape
                     renderEffect = backdropRenderEffect
                 },
         ) {
@@ -466,7 +531,8 @@ fun GlassSurface(
                     backdropState.contentDrawTick
                     if (backdropState.graphicsLayer.size.width > 0 && backdropState.graphicsLayer.size.height > 0) {
                         val relOffset = surfacePositionInRoot - backdropState.originInRoot
-                        translate(left = -relOffset.x, top = -relOffset.y) {
+                        val pad = backdropPadding
+                        translate(left = pad.left - relOffset.x, top = pad.top - relOffset.y) {
                             drawLayer(backdropState.graphicsLayer)
                         }
                     }
@@ -494,7 +560,6 @@ fun GlassSurface(
             if (!isSolidFallback && effectiveMaterial == AuraMaterial.LiquidGlass && surfaceAlphaMultiplier > 0.05f) {
                 LiquidOpticalOverlayCanvas(
                     cornerRadiusHint = cornerRadiusHint,
-                    dispersionBoost = dispersionBoost,
                     intensity = surfaceAlphaMultiplier,
                     isDark = isDark,
                 )
@@ -598,7 +663,6 @@ private fun FrostedGrainCanvas(alpha: Float) {
 @Composable
 private fun LiquidOpticalOverlayCanvas(
     cornerRadiusHint: Dp,
-    dispersionBoost: Float,
     intensity: Float,
     isDark: Boolean,
 ) {
@@ -657,27 +721,7 @@ private fun LiquidOpticalOverlayCanvas(
                 style = Stroke(width = 1.1.dp.toPx()),
             )
         }
-
-        // Subtle Chromatic Dispersion Prism Rim (enhances API 33 AGSL & carries API < 33 fallback)
-        val dispAlpha = (0.18f * dispersionBoost.coerceIn(0.8f, 2.2f) * intensity).coerceAtMost(0.38f)
-        val cyanRim = Color(red = 0.35f, green = 0.90f, blue = 1f, alpha = dispAlpha)
-        val magentaRim = Color(red = 1f, green = 0.40f, blue = 0.80f, alpha = dispAlpha)
-        val shift = (1.05.dp.toPx() * dispersionBoost).coerceAtMost(2.8.dp.toPx())
-
-        drawRoundRect(
-            color = cyanRim,
-            topLeft = Offset(shift, shift * 0.5f),
-            size = Size((size.width - shift * 2f).coerceAtLeast(1f), (size.height - shift).coerceAtLeast(1f)),
-            cornerRadius = CornerRadius((radiusPx - shift).coerceAtLeast(1f)),
-            style = Stroke(width = 1.dp.toPx()),
-        )
-        drawRoundRect(
-            color = magentaRim,
-            topLeft = Offset(shift * 0.4f, shift),
-            size = Size((size.width - shift).coerceAtLeast(1f), (size.height - shift * 2f).coerceAtLeast(1f)),
-            cornerRadius = CornerRadius((radiusPx - shift).coerceAtLeast(1f)),
-            style = Stroke(width = 1.dp.toPx()),
-        )
+        // Chromatic dispersion lives only in LIQUID_GLASS_AGSL, where it follows the backdrop content.
     }
 }
 
@@ -779,6 +823,36 @@ private fun drawBlurredShadowLayer(
     nativeCanvas.restore()
 }
 
+/** Per-side backdrop sampling margin in px around a [GlassSurface]. */
+@Immutable
+internal data class BackdropPadding(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    companion object {
+        val Zero = BackdropPadding(0, 0, 0, 0)
+    }
+}
+
+/**
+ * Extends the backdrop sampling area by [marginPx] on each side, but never past the recorded
+ * Layer 0 bounds: there is no content beyond them, and sampling transparency would darken the
+ * blurred edge. At a Layer 0 edge the blur therefore keeps its CLAMP behaviour.
+ */
+internal fun calculateBackdropPadding(
+    marginPx: Float,
+    surfaceOffset: Offset,
+    surfaceSize: Size,
+    backdropSize: IntSize,
+): BackdropPadding {
+    if (marginPx <= 0f || backdropSize.width <= 0 || backdropSize.height <= 0) return BackdropPadding.Zero
+    val margin = ceil(marginPx).toInt()
+    fun side(available: Float): Int = floor(available).toInt().coerceIn(0, margin)
+    return BackdropPadding(
+        left = side(surfaceOffset.x),
+        top = side(surfaceOffset.y),
+        right = side(backdropSize.width - (surfaceOffset.x + surfaceSize.width)),
+        bottom = side(backdropSize.height - (surfaceOffset.y + surfaceSize.height)),
+    )
+}
+
 internal fun calculateMetaballWaistRatio(mergeProgress: Float): Float {
     val clamped = mergeProgress.coerceIn(0f, 1f)
     return if (clamped <= 0f) 0f else (0.08f + 0.78f * clamped).coerceIn(0.08f, 0.86f)
@@ -818,7 +892,7 @@ fun LiquidMetaballBridge(
 
     val fillColor = when {
         effectiveMaterial == AuraMaterial.Solid -> colors.surface.floating
-        requestedMaterial == AuraMaterial.Glass -> glass.frostedTint
+        effectiveMaterial == AuraMaterial.Glass -> glass.frostedTint
         else -> glass.liquidBridgeTint
     }
 
@@ -975,6 +1049,7 @@ private object GlassRenderEffectCompat {
         shader: RuntimeShader,
         widthPx: Float,
         heightPx: Float,
+        padding: BackdropPadding,
         cornerRadiusPx: Float,
         bevelPx: Float,
         dispersionPx: Float,
@@ -983,6 +1058,12 @@ private object GlassRenderEffectCompat {
         saturation: Float,
     ): RenderEffect? = runCatching {
         shader.setFloatUniform("uSize", widthPx, heightPx)
+        shader.setFloatUniform("uOrigin", padding.left.toFloat(), padding.top.toFloat())
+        shader.setFloatUniform(
+            "uLayerSize",
+            widthPx + padding.left + padding.right,
+            heightPx + padding.top + padding.bottom,
+        )
         shader.setFloatUniform("uCornerRadius", cornerRadiusPx)
         shader.setFloatUniform("uBevelPx", bevelPx)
         shader.setFloatUniform("uDispersionPx", dispersionPx)
