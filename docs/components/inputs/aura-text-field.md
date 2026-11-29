@@ -113,6 +113,9 @@ sizes:
   Outlined:
     fieldContainer.minHeight: 48
     fieldContainer.cornerRadius: 10
+  Filled:
+    fieldContainer.minHeight: 48
+    fieldContainer.cornerRadius: 10
   Paperless:
     fieldContainer.minHeight: 48
 ```
@@ -149,8 +152,8 @@ Concurrent states resolve in strict deterministic order:
 $$\text{Disabled} \succ \text{ReadOnly} \succ \text{Error} \succ \text{Focused} \succ \text{Rest}$$
 
 1. **`Disabled` (`enabled == false`):** Ignores input/focus, applies `interaction.disabledContainer` (`Outlined`/`Filled`) and `content.disabled` text.
-2. **`ReadOnly` (`readOnly == true`):** Preserves `content.primary` legibility, suppresses active focus border thickening and cursor.
-3. **`Error` (`!errorText.isNullOrBlank()`):** Applies `status.error.solid` to border/underline, label, error text, and accessibility error semantics.
+2. **`ReadOnly` (`readOnly == true`):** Preserves `content.primary` legibility, suppresses active focus border thickening and cursor. Because ReadOnly outranks Error, an `errorText` on a read-only field still renders (and keeps its `error` semantics) but border, label, footer, and counter stay neutral (`border.subtle` / `content.secondary` / `content.tertiary`).
+3. **`Error` (`!errorText.isNullOrBlank()`):** Applies `status.error.solid` to border/underline, label, error text, and counter, thickens the stroke to the focused width, and sets accessibility error semantics.
 4. **`Focused`:** Thickens border/underline (`2dp` for `Outlined`/`Paperless`, `1.5dp` for `Filled`) with `border.focus` and tints label with `brand.primary`.
 5. **`Rest`:** Default neutral border and `content.secondary` label.
 
@@ -174,9 +177,9 @@ $$\text{Disabled} \succ \text{ReadOnly} \succ \text{Error} \succ \text{Focused} 
 | `label` | `*` | `Focused` | `colors.brand.primary` |
 | `label` | `*` | `Rest` / `ReadOnly` | `colors.content.secondary` |
 | `label` (type) | `*` | `*` | `typography.labelMedium` (`13sp / 18sp`, `Medium`) |
-| `inputText` | `*` | `Enabled` / `ReadOnly` | `colors.content.primary` + `typography.bodyLarge` (`15sp / 22sp`) |
+| `inputText` | `*` | `Enabled` / `ReadOnly` | `colors.content.primary` + `typography.bodyLarge` (`16sp / 24sp`) |
 | `inputText` | `*` | `Disabled` | `colors.content.disabled` |
-| `placeholder` | `*` | `Enabled` / `ReadOnly` | `colors.content.tertiary` + `typography.bodyLarge` (`15sp / 22sp`) |
+| `placeholder` | `*` | `Enabled` / `ReadOnly` | `colors.content.tertiary` + `typography.bodyLarge` (`16sp / 24sp`) |
 | `prefix` / `suffix` | `*` | `Enabled` / `ReadOnly` | `colors.content.secondary` + `typography.bodyMedium` (`Medium`) |
 | `errorText` | `*` | `Error` | `colors.status.error.solid` + `typography.bodySmall` |
 | `supportingText` | `*` | `Non-Error` | `colors.content.secondary` + `typography.bodySmall` |
@@ -212,6 +215,7 @@ $$\text{Disabled} \succ \text{ReadOnly} \succ \text{Error} \succ \text{Focused} 
 ## 8. Accessibility & Guardrails
 
 - **Touch Target:** `fieldContainer` enforces minimum `48dp` height (`44pt` on iOS).
+- **Label Semantics (`INP-RULE-004`):** `label` is drawn inside the `BasicTextField` decoration box, so it merges into the field's semantics node and TalkBack announces "`<label>`, `<value>`, edit box". Tapping the label focuses the field.
 - **Error Semantics:** Sets Compose `Modifier.semantics { if (isError) error(errorText!!) }`, iOS accessibility hint/label, and Web `aria-invalid="true"` + `aria-describedby`.
 - **Contrast:** All enabled text/container pairs comply with WCAG AA (≥ 4.5:1) via `AuraColorSchemes`.
 

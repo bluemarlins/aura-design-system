@@ -153,7 +153,7 @@ Extended FABs maintain the exact visual height (`44dp` / `56dp` / `64dp`) while 
 1. **Disabled (`!enabled`)**: Clicks suppressed, `interaction.disabledContainer`, `content.disabled`, `0dp` shadow, no press scale.
 2. **Loading (`loading == true`)**: Clicks suppressed, retains active variant surface & content colors, crossfades icon to compact spinner (`stateDescription = "In progress"`), collapses label smoothly if extended or locks footprint safely.
 3. **Pressed**: Tactile scale spring (`pressedScaleDefault` / `pressedScaleLarge`) + `interaction.pressedOverlay` wash latched for `minPressDurationMillis`.
-4. **Focused / Hovered**: Keyboard focus draws `2dp` `border.focus` outline; pointer hover adds subtle `pressedOverlay` tint.
+4. **Focused / Hovered**: Keyboard focus draws `2dp` `border.focus` outline; pointer hover adds the `interaction.hoveredOverlay` state layer.
 5. **Extended (`!text.isNullOrEmpty() && expanded`) vs Compact**: Smooth horizontal expansion/collapse.
 6. **Default**: Resting floating elevation & variant colors.
 
@@ -167,9 +167,9 @@ All colors, typography, and motion resolve through `AuraTheme`:
 
 | Variant | Container | Content (Icon / Label / Spinner) | Border | Elevation Shadow | Disabled (`enabled == false`) |
 |---|---|---|---|---|---|
-| `Primary` | `brand.primary` | `brand.onPrimary` | `border.focus` when focused | `8dp` (`0dp` disabled) | `interaction.disabledContainer` / `content.disabled` |
+| `Primary` | `brand.primary` | `brand.onPrimary` | `border.focus` when focused | `elevation.level3` (`12dp`, none disabled) | `interaction.disabledContainer` / `content.disabled` |
 | `Secondary` | `brand.subtle` | `brand.onSubtle` | `border.focus` when focused | `6dp` (`0dp` disabled) | `interaction.disabledContainer` / `content.disabled` |
-| `Surface` | `surface.floating` | `content.primary` | `1dp` `border.subtle` (`2dp` `border.focus` focused) | `8dp` (`0dp` disabled) | `interaction.disabledContainer` / `content.disabled` |
+| `Surface` | `surface.floating` | `content.primary` | `1dp` `border.subtle` (`2dp` `border.focus` focused) | `elevation.level3` (`12dp`, none disabled) | `interaction.disabledContainer` / `content.disabled` |
 | `Glass` | `GlassSurface` tint for the effective material (`glass.liquidTint` / `glass.frostedTint` / `surface.floating` Solid fallback) | Icon & spinner `brand.primary`, label `content.primary` | Glass specular rim (`1dp`; Solid fallback `border.default`; `2dp` `border.focus` focused) | `elevation.level2` (none disabled) | Glass surface kept / `content.disabled` |
 | `GlassProminent` | Glass / Liquid: `GlassSurface` tinted `brand.primary` × `0.85`; Solid: opaque `brand.primary` | `brand.onPrimary` | Glass specular rim (`2dp` `border.focus` focused) | Glass: `elevation.level2`; Solid: `elevation.level3` (none disabled) | Untinted glass (Solid: `interaction.disabledContainer`) / `content.disabled` |
 
@@ -179,7 +179,7 @@ All colors, typography, and motion resolve through `AuraTheme`:
 
 - **Press In / Out**: `Regular` and `Small` compress to `AuraTheme.motion.pressedScaleDefault` (`0.96f`), while `Large` compresses to `AuraTheme.motion.pressedScaleLarge` (`0.975f`) via `pressInSpring()` / `pressOutSpring()`, and icon micro-scales to `leadingIconPressedScale` (`0.92f`) via `iconSpring()`.
 - **Minimum Press Latch**: Holds pressed state for at least `AuraTheme.motion.minPressDurationMillis` (`110ms`) on fast taps.
-- **Extend / Collapse Transition**: Bound to the Expressive track (`AuraTheme.motion.forTrack(AuraMotionProfile.Expressive)`), the label container animates via `expandHorizontally(spatialSpring()) + fadeIn(enterSpec())` / `shrinkHorizontally(spatialSpring()) + fadeOut(exitSpec())`.
+- **Extend / Collapse Transition**: Bound to the Expressive track (`AuraTheme.motion.forTrack(AuraMotionProfile.Expressive)`), the label container animates via `expandHorizontally(spatialSpring()) + fadeIn(enterSpec())` / `shrinkHorizontally(spatialSpring()) + fadeOut(exitSpec())`, and the extended start/end padding travels on the same `spatialSpring()` (snaps under Reduced Motion).
 - **Loading Transition**: Icon crossfades with `loadingCrossfadeDurationMillis` (`120ms`) into animated stroke spinner (`spinnerRotationDurationMillis`, `spinnerSweepDurationMillis`).
 - **Reduced Motion (`ANIMATOR_DURATION_SCALE == 0`)**: Disables press scaling (`1.0f`) and replaces animated expand/shrink transitions with instant `EnterTransition.None` / `ExitTransition.None`.
 

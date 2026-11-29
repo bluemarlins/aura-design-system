@@ -160,15 +160,38 @@ fun rememberAuraAdaptiveBarState(
     jitterSlop: Dp = AdaptiveBarThresholds.JitterSlop,
 ): AuraAdaptiveBarState
 
+/** iOS 26 `.tabBarMinimizeBehavior(.onScrollDown)`: scrolling down minimizes the bars instead of hiding them. */
+@Composable
+fun rememberAuraAdaptiveBarState(
+    collapseThreshold: Dp = AdaptiveBarThresholds.CollapseThreshold,
+    hideScrollDelta: Dp = AdaptiveBarThresholds.HideScrollDelta,
+    revealScrollDelta: Dp = AdaptiveBarThresholds.RevealScrollDelta,
+    jitterSlop: Dp = AdaptiveBarThresholds.JitterSlop,
+    minimizeOnScrollDown: Boolean,
+): AuraAdaptiveBarState
+
 @Stable
 class AuraAdaptiveBarState {
+    var minimizeOnScrollDown: Boolean
+    // The following are `var ... private set`: read them; change them through
+    // updateScrollBounds / updatePinnedFlags or the BindAdaptiveBarTo* helpers.
+    val scrollOffsetPx: Float
+    val maxScrollOffsetPx: Float
     val phase: AdaptiveFloatingBarPhase
+    val isFocused: Boolean
+    val isMenuOpen: Boolean
+    val isImeVisible: Boolean
+    val windowHeightDp: Int
     val collapseProgress: Float
     val morphFraction: Float
     val hideFraction: Float
+    val minimizeFraction: Float
     val isPinned: Boolean
     val isScrollableContent: Boolean
     val nestedScrollConnection: NestedScrollConnection
+
+    /** Restores full-size bars after minimize mode, e.g. when a minimized tab is tapped. */
+    fun expandFromMinimized()
 
     fun updatePinnedFlags(
         focused: Boolean = this.isFocused,

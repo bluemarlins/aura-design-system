@@ -175,7 +175,7 @@ Strict visual precedence ensures conflicting states never render ambiguously:
 2. **Loading (`loading == true`)**: Clicks suppressed, retains active variant surface/tint colors, crossfades icon to `AuraLoadingSpinner`, announces `stateDescription = "In progress"`.
 3. **Pressed**: Tactile scale spring + subtle `interaction.pressedOverlay` wash while finger/pointer is held or latched for `minPressDurationMillis`.
 4. **Selected (`selected == true`)**: Active selected palette and accent border as defined in the token table.
-5. **Focused / Hovered**: Keyboard focus draws `2dp` `border.focus` focus ring; pointer hover adds subtle surface highlight.
+5. **Focused / Hovered**: Keyboard focus draws `2dp` `border.focus` focus ring; pointer hover adds the `interaction.hoveredOverlay` state layer.
 6. **Default**: Resting variant tokens.
 
 Rapid taps are protected by `debounceIntervalMs` (default `300L` ms).
@@ -202,7 +202,7 @@ All colors resolve through `AuraTheme.colors` with zero direct Material 3 theme 
 - **Press In**: Scales visual container cleanly using `AuraTheme.motion.pressInSpring()` to `pressedScaleDefault` (`0.96f`) for solid/outlined/floating variants or `pressedScaleGhost` (`0.95f`) for `Ghost`, while inner icon micro-compresses to `leadingIconPressedScale` (`0.92f`) via `AuraTheme.motion.iconSpring()`.
 - **Minimum Press Latch**: Quick taps inside scrollable containers (`verticalScroll`, `LazyRow`) hold the pressed state for at least `AuraTheme.motion.minPressDurationMillis` (`110ms`) before releasing via `AuraTheme.motion.pressOutSpring()`, matching `AuraButton`.
 - **Selection & Color Transitions**: Container, border, and icon tint animate smoothly with `tween(AuraTheme.motion.stateChangeDurationMillis)`.
-- **Loading Transition**: Icon-to-spinner switch uses `AuraTheme.motion.loadingCrossfadeDurationMillis`, and the spinner drives `spinnerRotationDurationMillis` (`900ms`) + `spinnerSweepDurationMillis` (`650ms`).
+- **Loading Transition**: Icon-to-spinner switch uses `AuraTheme.motion.loadingCrossfadeDurationMillis`, and the spinner drives `spinnerRotationDurationMillis` (`900ms` linear) + `spinnerSweepDurationMillis` (`650ms`), breathing the arc `45° ↔ 240°` with `AuraEasing.Standard`, the same spinner as `AuraButton`.
 - **Reduced Motion (`ANIMATOR_DURATION_SCALE == 0`)**: Disables tactile scale bounces (`1.0f`) and replaces timed color/loading transitions with `0ms` instant state swaps while preserving contrast changes.
 
 ---

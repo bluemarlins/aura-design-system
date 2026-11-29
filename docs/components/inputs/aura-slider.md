@@ -123,6 +123,10 @@ sizes:
 
 `Disabled` (`!enabled`) > `Dragging / Pressed` > `Focused` > `Rest`.
 
+- **Pressed:** any touch on the track grows the thumb (`grabScale`) and shows the halo. A tap moves the value to the touch point and the thumb glides there on `selectionSpring()`.
+- **Dragging:** once a horizontal drag starts, the thumb tracks the finger 1:1.
+- **Focused:** the `root` row is focusable. Keyboard / D-pad focus draws a `2dp` `border.focus` ring `4dp` outside the thumb. `←` / `→` (mirrored in RTL) and `↓` / `↑` move one step on a stepped slider, or `5%` of `valueRange` when continuous, and each press calls `onValueChangeFinished`.
+
 ---
 
 ## 5. Semantic Token Bindings
@@ -134,6 +138,8 @@ sizes:
 | Step Tick Markers | `Active` / `Inactive` | `brand.onPrimary` (`78%`) / `content.tertiary` (`65%`) |
 | Thumb Core | `Enabled` / `Disabled` | `surface.default` fill + `brand.primary` (`2.5dp`) ring / `content.disabled` |
 | Thumb Glow Halo | `Dragging / Pressed` | `brand.primary` (`18%` alpha) |
+| Thumb Shadow | `*` | Black at `elevation.level2.keyShadowAlpha` (`0.14`), offset `1.5dp` down |
+| Thumb Focus Ring | `Focused` | `border.focus` (`2dp`) |
 | `label` & `valueLabel` | `Enabled` / `Disabled` | `content.primary` (`typography.labelLarge`) & `brand.primary` (`typography.monoMedium`) |
 
 ---
@@ -162,7 +168,8 @@ Consumes `AuraTheme.motion`:
 
 ## 8. Accessibility & Guardrails
 
-- Exposes Compose `semantics { setProgress { target -> ... } }` so TalkBack volume-key increments adjust `value` cleanly across `valueRange` (respecting `steps`).
+- Exposes `progressBarRangeInfo` (`current`, `valueRange`, `steps`) so TalkBack reads the value and range, and `setProgress { target -> ... }` so volume-key increments adjust `value` across `valueRange` (respecting `steps`). `valueLabel`, when set, becomes the `stateDescription`.
+- Keyboard and D-pad users focus the track and adjust it with the arrow keys (see §4).
 - Tracks and thumb ensure at least `48dp` interactive touch height.
 
 ---

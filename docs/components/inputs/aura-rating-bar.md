@@ -81,7 +81,7 @@ Users need to give or read a quick star score (with optional half stars) for sub
 |---|---|---|---|
 | `root` | Star row; owns tap/drag gestures when `onRatingChange != null` | Yes | `setProgress` + `stateDescription` |
 | `label` | Optional header text above the stars | No | Merged into `root` |
-| `star` | One of `maxStars` glyphs (full, half, or empty) | Yes | Decorative |
+| `star` | One of `maxStars` glyphs (full, half, or empty), all drawn on one canvas inside `root` (not individually tagged) | Yes | Decorative |
 | `valueText` | Numeric readout (`"4.5 / 5"`) shown when `showValueText = true` | No | Merged into `root` |
 
 ---
@@ -142,8 +142,8 @@ sizes:
 
 Consumes `AuraTheme.motion`:
 
-1. **Star Selection Bounce:** Newly activated stars pop gently (`1.0f -> 1.15f -> 1.0f`) using `AuraTheme.motion.iconSpring()`, and unfilled/filled transitions crossfade via `tween(durationMillis = AuraTheme.motion.stateChangeDurationMillis)`.
-2. **Drag Feedback:** Active scrubbed star gently emphasizes with tactile feedback (`pressInSpring()` / `pressOutSpring()`).
+1. **Star Selection Bounce:** When the rating rises outside a scrub, the newly activated (highest filled) star pops gently (`1.0f -> 1.15f -> 1.0f`) using `AuraTheme.motion.iconSpring()`. Each star's full and half fill crossfade via `tween(durationMillis = AuraTheme.motion.stateChangeDurationMillis)`, and the outline blends from `border.strong` to `brand.primary` with them.
+2. **Drag Feedback:** While scrubbing, the star under the finger grows to `motion.scrubScale` (`1.12f`) on `pressInSpring()` and settles back on `pressOutSpring()`.
 3. **Reduced Motion:** Uses `snap()` under `rememberAuraReducedMotion()`.
 
 ---

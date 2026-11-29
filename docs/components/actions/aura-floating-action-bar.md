@@ -82,6 +82,30 @@ Task screens (editors, wizards, detail views) need their commit actions to stay 
 
 ## 3. Variant, Size & Material Matrix
 
+### Quick Spec
+
+<!-- QUICK-SPEC:BEGIN -->
+```yaml
+sizes:
+  Default:
+    root.height: 72
+    content.height: 56
+  WithSupportingText:
+    root.height: 92
+    supportingText.fontSize: 12
+    supportingText.lineHeight: 18
+```
+<!-- QUICK-SPEC:END -->
+
+| Dimension | Value | `AuraFloatingActionBarDefaults` |
+|---|---|---|
+| Dock height (one `Large` action row) | `72dp` | `Height` |
+| Extra height with `supportingText` (rendered `20dp`; the constant reserves `24dp` of clearance) | `24dp` | `SupportingTextHeight` |
+| Side margin / bottom margin | `16dp` / `12dp` | `HorizontalMargin` / `BottomMargin` |
+| Inner padding | `8dp` | `InnerPadding` |
+| Corner radius (buttons inside use `28 − 8 = 20dp`) | `28dp` | `CornerRadius` |
+| Max width | `560dp` | `MaxWidth` |
+
 - **Variant / Size:** Single variant; width fills the window minus `16dp` side margins, capped at `560dp`; corner radius `28dp`.
 - **Material (`material`):** `AuraMaterial.Glass` (default), `LiquidGlass`, or `Solid`, passed to `GlassSurface`, which applies the fallback rules below.
 - **Reduced Transparency:** with system Reduced Transparency, Battery Saver, high-contrast text, a `Solid` theme ceiling, or API 26–30, the dock renders the opaque `Solid` fallback (`surface.floating` 98% + `1dp` `border.default`).
@@ -107,9 +131,10 @@ Task screens (editors, wizards, detail views) need their commit actions to stay 
 
 ## 6. Interaction Motion Contract
 
-1. **Show / hide:** `visible` animates a slide (`translationY`) and fade using `AuraTheme.motion.floatingBarAppearSpec()` / `floatingBarDisappearSpec()`.
-2. **Reduced Motion:** `rememberAuraReducedMotion()` snaps visibility immediately.
-3. Press feedback is owned by the contained `AuraButton`.
+1. **Insets:** the dock pads for the union of the navigation bar and IME insets, so it sits above the system navigation bar and rides above the soft keyboard. Insets already consumed by a parent (for example `FloatingGlassScaffold`'s `bottomBar` slot) are not added twice.
+2. **Show / hide:** `visible` animates a slide (`translationY`) and fade using `AuraTheme.motion.floatingBarAppearSpec()` / `floatingBarDisappearSpec()`.
+3. **Reduced Motion:** `rememberAuraReducedMotion()` snaps visibility immediately.
+4. Press feedback is owned by the contained `AuraButton`.
 
 ---
 
@@ -149,6 +174,18 @@ fun AuraFloatingActionBar(
     supportingText: String? = null,
     content: @Composable RowScope.() -> Unit,
 )
+
+object AuraFloatingActionBarDefaults {
+    val Height: Dp // 72.dp — pass to FloatingGlassScaffold(bottomIslandHeight = ...)
+    val SupportingTextHeight: Dp // 24.dp
+    val HorizontalMargin: Dp // 16.dp
+    val BottomMargin: Dp // 12.dp
+    val InnerPadding: Dp // 8.dp
+    val CornerRadius: Dp // 28.dp
+    val MaxWidth: Dp // 560.dp
+}
+
+const val AuraFloatingActionBarTestTag: String // "aura_floating_action_bar"
 ```
 <!-- API:ANDROID:END -->
 

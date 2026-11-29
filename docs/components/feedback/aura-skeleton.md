@@ -73,6 +73,16 @@ While content loads, the screen should keep its final layout so nothing jumps wh
 
 ## 3. Variant, Size & Material Matrix
 
+### Quick Spec
+
+<!-- QUICK-SPEC:BEGIN -->
+```yaml
+sizes:
+  Text:
+    line.height: 14
+```
+<!-- QUICK-SPEC:END -->
+
 | Component | Default Size | Shape |
 |---|---|---|
 | `AuraSkeleton` | Sized by caller `modifier` | `shapes.small` |

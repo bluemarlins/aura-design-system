@@ -77,6 +77,18 @@ Dense lists and grouped sections need a quiet visual boundary between items when
 
 ## 3. Variant, Size & Material Matrix
 
+### Quick Spec
+
+<!-- QUICK-SPEC:BEGIN -->
+```yaml
+sizes:
+  Horizontal:
+    root.height: 1
+  Vertical:
+    root.width: 1
+```
+<!-- QUICK-SPEC:END -->
+
 | Variant (`AuraDividerTone`) | Semantic Token | Intended Usage |
 |---|---|---|
 | `Subtle` (default) | `AuraTheme.colors.border.subtle` | Quiet list and card row dividers |

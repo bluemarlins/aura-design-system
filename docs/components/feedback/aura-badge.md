@@ -30,7 +30,6 @@ tokens:
   - "colors.status.info.onSubtle"
   - "typography.labelSmall"
   - "typography.labelMedium"
-  - "motion.pressOutSpring"
   - "motion.selectionSpring"
   - "motion.stateChangeDurationMillis"
 ---
@@ -111,7 +110,7 @@ sizes:
   Medium:
     root.height: 24
     root.minWidth: 24
-    label.fontSize: 11
+    label.fontSize: 13
 ```
 <!-- QUICK-SPEC:END -->
 
@@ -130,6 +129,8 @@ sizes:
 | `Small` | `18dp` | `18dp` | `6dp` |
 | `Medium` (default) | `24dp` | `24dp` | `10dp` |
 
+- **Shape:** every size is a full capsule (`CircleShape`, `shapes.full`); `Dot` is a circle.
+
 - **Emphasis rule:** `Dot` and unlabeled counts use the solid tone; labeled pills use the subtle tone.
 - **Material:** `Solid` only (`layer: content`).
 
@@ -137,7 +138,7 @@ sizes:
 
 ## 4. State Precedence & Behavior
 
-Passive component: no pointer, focus, or pressed states. Display resolves as `Dot` (`size == Dot`) > count (`count != null`, clamped to `maxCount+`) > `label` > empty (renders nothing). Appearing badges scale in from `motion.presenceEnterScale`.
+Passive component: no pointer, focus, or pressed states. Display resolves as `Dot` (`size == Dot`) > count (`count != null`, clamped to `maxCount+`) > `label` > empty. An empty badge (no `count`, blank `label`) renders as a `Dot`, so `AuraBadge()` is a presence indicator in any size. Appearing badges scale in from `motion.presenceEnterScale`.
 
 ---
 
@@ -146,8 +147,9 @@ Passive component: no pointer, focus, or pressed states. Display resolves as `Do
 | Element | State | Light / Dark Semantic Token |
 |---|---|---|
 | Pill / Dot Background | `By Variant & Size` | `brand.*`, `surface.sunken`, `status.success.*`, `status.warning.*`, `status.error.*`, `status.info.*` |
-| Pill / Count Text | `Medium` / `Small` | Matching `onSubtle` / `onSolid` + `typography.labelSmall` / `typography.labelMedium` |
-| Border Ring (`Small` Overlays) | `Solid Count / Dot` | Subtle `surface.default` `1.5dp` ring when anchored inside `AuraBadgedBox` for clean cutout separation |
+| Pill / Count Text | `Medium` / `Small` | Matching `onSubtle` / `onSolid` + `typography.labelMedium` / `typography.labelSmall` (`SemiBold`) |
+| Border Ring | `Dot` | `surface.default` `1.5dp` cutout ring, always drawn so the dot separates from any anchor |
+| Border Ring | Solid count pill | `surface.default` `1dp` cutout ring, always drawn |
 
 ---
 
@@ -155,7 +157,7 @@ Passive component: no pointer, focus, or pressed states. Display resolves as `Do
 
 Consumes `AuraTheme.motion`:
 
-1. **Count / Label Transition & Entrance:** Presence scale (`AuraTheme.motion.presenceEnterScale` `0.90f -> 1f`) animates with `AuraTheme.motion.selectionSpring()`; container color changes use `tween(durationMillis = AuraTheme.motion.stateChangeDurationMillis)`.
+1. **Count / Label Transition & Entrance:** When a badge enters composition, its scale animates from `AuraTheme.motion.presenceEnterScale` (`0.90f`) to `1f` with `AuraTheme.motion.selectionSpring()`; container and content color changes use `tween(durationMillis = AuraTheme.motion.stateChangeDurationMillis)`.
 2. **Reduced Motion:** Uses `snap()` when `rememberAuraReducedMotion()` is enabled.
 
 ---
@@ -174,7 +176,7 @@ Consumes `AuraTheme.motion`:
 
 ## 8. Accessibility & Guardrails
 
-- Exposes `contentDescription` on numeric badges when overlaid inside `AuraBadgedBox` (e.g., `"3 unread"` or `"99+ notifications"`).
+- `contentDescription` replaces the visible text for screen readers (e.g., `"3 unread"` or `"99+ notifications"`); pass it whenever a bare number would be ambiguous. A `Dot` without one announces `"Unread status indicator"`.
 - Maintains >= 4.5:1 foreground-to-container text contrast across all six semantic variants in both Light and Dark themes.
 - Strictly passive (`Role` unset / non-clickable) so screen readers announce the status value without suggesting an action.
 
@@ -211,6 +213,7 @@ fun AuraBadge(
     maxCount: Int = 99,
     variant: AuraBadgeVariant = AuraBadgeVariant.Brand,
     size: AuraBadgeSize = AuraBadgeSize.Medium,
+    contentDescription: String? = null,
 )
 
 @Composable

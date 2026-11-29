@@ -18,6 +18,7 @@ tokens:
   - "layout.screenMarginVertical"
   - "layout.sectionSpacing"
   - "layout.gridGutter"
+  - "layout.maxContentWidth"
 ---
 
 # AuraAdaptiveTwoPane
@@ -122,6 +123,7 @@ Passive container: no interactive states. Mode resolves as `forceSinglePane` > `
 | **`Compact`** (Phone Portrait) | `false` | Stacked (`100%`) | Vertical `20dp` (`sectionSpacing`) | Unified single scroll |
 | **`PhoneLandscape`** (`UltraWide`, `width >= 640dp`) | `true` | `42% : 58%` | Horizontal `16dp` (`gridGutter`) | Independent dual vertical scroll |
 | **`Medium` + `Square`** (Foldable `~1:1`) | `true` | `45% : 55%` | Horizontal `16dp` (`gridGutter`) | Independent dual vertical scroll |
+| **`Medium`** (`600–839dp`, not square, not landscape-short) | `true` | `44% : 56%` | Horizontal `16dp` (`gridGutter`) | Independent dual vertical scroll |
 | **`Expanded`** (Tablet / DeX `>= 840dp`) | `true` | `38% : 62%` | Horizontal `20dp` (`gridGutter`) | Independent dual vertical scroll |
 
 ### Guardrail Rules

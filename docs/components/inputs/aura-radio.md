@@ -118,7 +118,12 @@ sizes:
 
 ## 4. State Precedence & Behavior
 
-**State Precedence:** `Disabled` > `Pressed` > `Selected` / `Unselected`.
+**State Precedence:** `Disabled` > `Pressed` > `Focused` > `Hovered` > `Selected` / `Unselected`.
+
+- **Focused:** keyboard focus draws the ring in `border.focus` at `2dp`.
+- **Hovered:** pointer hover composites `interaction.hoveredOverlay` inside the ring (`interaction.pressedOverlay` while pressed).
+- **Disabled:** the ring interior is `interaction.disabledContainer` whether or not the option is selected; a selected option keeps its `content.disabled` dot.
+- **Labeled rows** are top-aligned: the ring sits on the first line of `label` (`2dp` inset), and a single-line row pads `12dp` above and below so it stays `48dp` tall and centered.
 
 ```mermaid
 stateDiagram-v2
@@ -176,10 +181,10 @@ Consumes `AuraTheme.motion`:
 
 ## 8. Accessibility & Guardrails
 
-- [ ] Registers `Role.RadioButton` via `Modifier.selectable(selected = selected, ...)`.
-- [ ] Enforces `>= 48dp` minimum touch height and width on standalone and row modes.
-- [ ] Grouping helper in screens applies `Modifier.selectableGroup()` so TalkBack announces `"in list, 1 of N"`.
-- [ ] Verified reduced-motion mode sets dot scale immediately without animation lag.
+- **Role / state:** registers `Role.RadioButton` and `selected` via `Modifier.selectable(selected = selected, ...)`.
+- **Touch target:** `>= 48dp` minimum height and width in standalone and row modes.
+- **Grouping:** screens wrap the options in `Modifier.selectableGroup()` so TalkBack announces `"in list, 1 of N"`.
+- **Reduced Motion:** the dot scale snaps immediately.
 
 ---
 

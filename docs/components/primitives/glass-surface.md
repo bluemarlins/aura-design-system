@@ -37,7 +37,7 @@ Floating chrome (top pill bar, bottom island, dialogs, snackbars) needs real tra
 
 ### When to Use
 
-- As the container of floating `chrome` (Layer 2) and `spatial` (Layer 3) surfaces: `AuraTopAppBar`, `AuraBottomIsland`, `AuraDialog` (`Glass`), `AuraSearchBar` (`Glass`), `AuraSnackbar`.
+- As the container of floating `chrome` (Layer 2) and `spatial` (Layer 3) surfaces: `AuraTopAppBar`, `AuraBottomIsland`, `AuraFab` (`Glass` / `GlassProminent`), `AuraFloatingActionBar`, `AuraDropdownMenu`, `AuraDialog` (`Glass`), `AuraSearchBar` (`Glass`), `AuraSnackbar`.
 - For a custom floating control that sits over live content inside `FloatingGlassScaffold`.
 
 ### When NOT to Use & Alternatives
@@ -90,7 +90,7 @@ root (Box: dual shadow → clip(shape))
 
 | Requested (`material`, after theme cap) | Optical Signature (`Light` / `Dark` Mode Separated) | API 33+ | API 31–32 | API 26–30 | Reduced Transparency |
 |---|---|---|---|---|---|
-| **`LiquidGlass`** | **Refractive Optical Lens:** `10dp` soft interior blur + `11dp` convex bevel AGSL refraction (`7.5dp`) + `1.45dp` six-tap spectral dispersion proportional to the refraction (none where the lens is flat) + 5-step Fresnel rings + secondary bounce rim (`Light 54%` / `Dark 66%` tint) | AGSL bevel refraction + dispersion + Fresnel | Frosted soft blur | `Solid` (`surface.floating` 98%, no backdrop) | `Solid` (`surface.floating` 98%, no backdrop) |
+| **`LiquidGlass`** *(API 33+; on API 31–32 it resolves to `Glass` and uses the frosted tint, since the lighter liquid tint relies on the lens safe zone for contrast)* | **Refractive Optical Lens:** `10dp` soft interior blur + `11dp` convex bevel AGSL refraction (`7.5dp`) + `1.45dp` six-tap spectral dispersion proportional to the refraction (none where the lens is flat) + 5-step Fresnel rings + secondary bounce rim (`Light 54%` / `Dark 66%` tint) | AGSL bevel refraction + dispersion + Fresnel | Frosted soft blur | `Solid` (`surface.floating` 98%, no backdrop) | `Solid` (`surface.floating` 98%, no backdrop) |
 | **`Glass`** *(Glass Morphism)* | **Frosted Acrylic Sheet:** `26dp` uniform backdrop blur + `1.20–1.35x` vibrancy saturation boost + directional `1dp` specular hairline (`Light: White 72% tint, 55%→8% rim` / `Dark: Obsidian #1E1E22 68% tint, 34%→6% rim`) | Blur `26dp` + saturation boost + specular rim | Blur + saturation + specular rim | `Solid` (`surface.floating` 98%, no backdrop) | `Solid` (`surface.floating` 98%, no backdrop) |
 | **`Solid`** | **Opaque Surface:** Tokenized `surface.floating` (`98%` alpha) + crisp `1dp` `border.default` | `Solid` | `Solid` | `Solid` | `Solid` |
 
@@ -118,13 +118,13 @@ Tint color changes animate with `motion.stateChangeDurationMillis` (snap under R
 | `tint` | Override | `tintColorOverride` (callers pass semantic colors only) |
 | `root` | Shadow ladder | `elevation` parameter, default `AuraTheme.elevation.level2` (ambient + key). Composing components pass their layer's rung: `AuraDialog` `level4`, `AuraSnackbar` `level3` |
 | `tint` | Color transition | `AuraTheme.motion.stateChangeDurationMillis` |
-| `fluidPressScale` | Press in / release | `AuraTheme.motion.pressInSpring`, `spatialSpring`, `minPressDurationMillis` |
+| `fluidPressScale` | Press in / release | `AuraTheme.motion.glassPressedScale`, `gelStretchX`, `gelSquashY`, `pressGlowAlpha`, `pressInSpring`, `pressOutSpring`, `minPressDurationMillis` |
 
 ---
 
 ## 6. Interaction Motion Contract
 
-- **Track (`Standard`):** Material tint cross-fades with `stateChangeDurationMillis`; `Modifier.fluidPressScale` compresses with `pressInSpring` and rebounds with `spatialSpring`, holding at least `minPressDurationMillis`.
+- **Track (`Standard`):** Material tint cross-fades with `stateChangeDurationMillis`. `Modifier.fluidPressScale(interactionSource, enabled, pressedScale)` compresses to `pressedScale` (default `motion.glassPressedScale`, `0.95`) on `pressInSpring` and rebounds on `pressOutSpring`, holding at least `minPressDurationMillis`. While pressed it adds an anisotropic gel response (horizontal stretch `gelStretchX`, vertical squash `gelSquashY` per unit of compression) and a radial white touch glow peaking at `pressGlowAlpha` (`0.24`). Under Reduced Motion the scale and glow stay at rest.
 - **`LiquidMetaballBridge`:** Connects two pills during merge/split with a blur + alpha-threshold neck; progress is driven by the caller's `mergeProgress` (no internal timeline).
 - **Reduced Motion (`ANIMATOR_DURATION_SCALE == 0`):** Tint changes snap; `fluidPressScale` stays at `1f` (`MOT-RULE-007`).
 - **Verification:** `ComponentMotionBehaviorTest` asserts the Reduced Transparency `Solid` fallback (`aura_glass_surface_solid_fallback`) under `mainClock`.

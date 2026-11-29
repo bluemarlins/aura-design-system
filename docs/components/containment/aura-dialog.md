@@ -19,7 +19,6 @@ tokens:
   - "colors.brand.primary"
   - "colors.status.error.solid"
   - "colors.status.error.subtle"
-  - "colors.status.error.onSubtle"
   - "colors.border.subtle"
   - "colors.interaction.scrim"
   - "elevation.level4"
@@ -87,7 +86,7 @@ Some decisions (confirming, alerting, or a high-consequence destructive action) 
 | Part ID | Responsibility | Required | Semantics Owner |
 |---|---|---|---|
 | `scrim` | Platform window dim driven by `interaction.scrim` | Yes | Dismisses on outside tap when `dismissOnClickOutside` |
-| `root` | `280–420dp` wide surface, `24dp` radius, `24dp` padding | Yes | Dialog window (focus trap) |
+| `root` | Surface sized per window profile (§7: `280–380dp` on phones), `shapes.extraLarge` (`24dp`) radius, `24dp` padding (`20dp` on `ExtraSmall`) | Yes | Dialog window (focus trap) |
 | `alertEmblem` | `36dp` warning pill (`Destructive` only) | Conditional | Decorative |
 | `title` | Short question or statement | Yes | `heading()` |
 | `message` | Supporting explanation | No | Merged into dialog content |
@@ -99,9 +98,21 @@ Some decisions (confirming, alerting, or a high-consequence destructive action) 
 
 ## 3. Variant, Size & Material Matrix
 
+### Quick Spec
+
+<!-- QUICK-SPEC:BEGIN -->
+```yaml
+sizes:
+  Standard:
+    root.cornerRadius: 24
+  Destructive:
+    alertEmblem.size: 36
+```
+<!-- QUICK-SPEC:END -->
+
 | Variant (`AuraDialogVariant`) | Surface Material | Confirm CTA Style | Accent Indicator |
 |---|---|---|---|
-| `Standard` (default) | `surface.floating` (`24dp` corner radius) | `AuraButtonVariant.Primary` | None |
+| `Standard` (default) | `surface.floating` (`shapes.extraLarge`, `24dp`) | `AuraButtonVariant.Primary` | None |
 | `Destructive` | `surface.floating` + subtle alert pill | `AuraButtonVariant.Destructive` | `status.error.subtle` / `status.error.solid` alert emblem |
 | `Glass` | `GlassSurface(glassStyle, 24.dp)` | `AuraButtonVariant.Primary` | Optical blur/refraction bevel + specular stroke |
 
@@ -118,7 +129,7 @@ Some decisions (confirming, alerting, or a high-consequence destructive action) 
 | Element | Variant / State | Light / Dark Semantic Token |
 |---|---|---|
 | Scrim Overlay | `Visible` | `AuraTheme.colors.interaction.scrim` |
-| Modal Surface | `Standard` / `Destructive` / `Glass` | `surface.floating` (`border.subtle`) / `GlassSurface(glassStyle)` with `elevation.level4` shadow |
+| Modal Surface | `Standard` / `Destructive` / `Glass` | `surface.floating` + `1dp` `border.subtle` / `GlassSurface(glassStyle)`; every variant casts the `elevation.level4` shadow |
 | Destructive Emblem | `Destructive` | `status.error.subtle` container + `status.error.solid` glyph |
 | Title Text | `All` | `AuraTheme.colors.content.primary` (`typography.headlineSmall`) |
 | Message Body | `All` | `AuraTheme.colors.content.secondary` (`typography.bodyMedium`) |

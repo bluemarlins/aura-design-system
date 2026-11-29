@@ -22,7 +22,7 @@ Defines Aura's primitive palette (`AuraPalette`), semantic color roles (`AuraCol
 | `brand` | `primary`, `onPrimary`, `primaryPressed`, `subtle`, `onSubtle` | Primary actions and tonal brand accents |
 | `border` | `subtle`, `default`, `strong`, `focus` | Dividers, outlines, focus rings |
 | `status` | `error`, `success`, `warning`, `info` (`solid`, `onSolid`, `subtle`, `onSubtle`) | Semantic feedback |
-| `interaction` | `pressedOverlay`, `selectedContainer`, `onSelected`, `disabledContainer`, `scrim` | Interactive state tokens |
+| `interaction` | `pressedOverlay`, `hoveredOverlay`, `selectedContainer`, `onSelected`, `disabledContainer`, `scrim` | Interactive state tokens. `hoveredOverlay` (`6%` of the overlay ink) is the pointer hover layer; `pressedOverlay` (`8%` Light / `10%` Dark) is the press layer |
 
 ## 4. Accessibility Rules
 

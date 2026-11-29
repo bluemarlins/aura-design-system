@@ -72,6 +72,7 @@ root (Box: containerColor, nestedScroll(adaptiveBarState))
  ├── Layer 1  edgeProtection  top fading edge (alpha mask on the canvas) + bottom gradient scrim
  ├── Layer 2  chrome       topBar(backdropState) · bottomBar(backdropState) · snackbarHost
  └── Layer 3  overlay      tap-to-dismiss scrim (overlayVisible) · overlay(backdropState)
+                           · overlay-host entries (AuraDropdownMenu …), each above its own dismiss layer
 ```
 
 | Part ID | Responsibility | Required |
@@ -81,6 +82,7 @@ root (Box: containerColor, nestedScroll(adaptiveBarState))
 | `topBar` / `bottomBar` | Floating chrome slots receiving `GlassBackdropState` | No |
 | `snackbarHost` | Bottom-aligned, offset above the visible island and nav bar | No |
 | `overlay` | Popover / menu layer above a dismiss scrim | No |
+| `overlayHost` | Same-window host (`LocalAuraOverlayHost`) for anchored spatial overlays such as `AuraDropdownMenu`; Back / Esc and outside taps dismiss each entry | Auto |
 
 ---
 
@@ -107,8 +109,8 @@ Passive container: no pointer states of its own. Layer visibility resolves as `o
 | `root` background | `AuraTheme.colors.background.primary` (`containerColor`) |
 | Inherited content color / text style | `AuraTheme.colors.content.primary`, `AuraTheme.typography.bodyMedium` via `ProvideAuraContentColorTextStyle` |
 | Top fading edge | Alpha mask (`BlendMode.DstIn`) over `statusBars + max(topBarClearance, 64dp) + 28dp`: `0` under the status bar → `0.55` at mid-ramp → `1`. Applied inside the recorded layer, so the glass copy fades with the content |
-| Bottom scrim base | `lerp(background.primary, interaction.scrim, 0.22)` |
-| Bottom scrim alpha ladder | transparent → `level1.scrimAlpha` → `AuraTheme.elevation.level3.scrimAlpha` |
+| Bottom scrim base | Light: `containerColor` (`background.primary`), a pure luminance veil with no gray cast; Dark: `lerp(containerColor, interaction.scrim, 0.22)` |
+| Bottom scrim alpha ladder | transparent → mid stop at `35%` (`elevation.level1.scrimAlpha × 2.4` Light / `× 2.2` Dark, capped `0.45` / `0.42`) → peak (`elevation.level3.scrimAlpha × 2.2` Light / `× 2.1` Dark, capped `0.90` / `0.88`, drawn at `90%`) |
 | `overlay` dismiss scrim | `interaction.scrim` × `elevation.level1.scrimAlpha` |
 | Compact clearance switch | `AuraTheme.window.heightClass` |
 
@@ -137,7 +139,8 @@ Passive container: no pointer states of its own. Layer visibility resolves as `o
 
 - Focus and TalkBack order follow draw order: content, then top chrome, bottom chrome, snackbar, overlay.
 - The top fading edge keeps scrolled content from colliding with status-bar indicators, and with the bottom scrim protects `>= 4.5:1` text contrast on glass chrome over busy content (`VIS-RULE-003`).
-- When `overlayVisible`, the dismiss scrim consumes taps outside the overlay; the overlay component must expose its own dismiss action for screen readers.
+- When `overlayVisible`, the dismiss scrim consumes taps outside the overlay and is itself a `Role.Button` labelled `dismissOverlayLabel` (default `"Dismiss"`), so screen-reader users can close the overlay too.
+- **Same-window anchored overlays:** components such as `AuraDropdownMenu` register with the scaffold's overlay host (`LocalAuraOverlayHost`) instead of opening a `Popup`, so their `GlassSurface` samples the live Layer 0 backdrop. Each entry gets a full-screen tap-to-dismiss layer, takes focus, and dismisses on Back / Esc; while any entry is open the adaptive bars are pinned (`updatePinnedFlags(menuOpen = true)`).
 - `contentPadding` keeps the last list item reachable above the bottom island and gesture navigation bar.
 
 ---
@@ -170,6 +173,7 @@ fun FloatingGlassScaffold(
     } else {
         64.dp
     },
+    dismissOverlayLabel: String = "Dismiss",
     content: @Composable (PaddingValues) -> Unit,
 )
 

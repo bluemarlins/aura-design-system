@@ -141,8 +141,8 @@ sizes:
 
 1. **`Filter`** — Interactive segmentation capsule with crisp selected container inversion and checkbox/toggle accessibility semantics.
 2. **`Tag`** — Soft attribute capsule (`surface.default` resting -> `brand.subtle` / `brand.onSubtle` selected) tailored for tasting notes and diary tags.
-3. **`Assist`** — Subtle elevated suggestion pill (`surface.raised` + `border.default`) designed for quick actions (`Today`, `Clear`).
-4. **`Glass`** — Semi-transparent frosted pill (`surface.floating @ 0.78 alpha` resting -> `brand.primary @ 0.92 alpha` selected) with luminous `border.subtle`.
+3. **`Assist`** — Raised suggestion pill (`surface.raised` + `border.default`, no shadow) designed for quick actions (`Today`, `Clear`).
+4. **`Glass`** — Semi-transparent frosted pill (`surface.floating @ 0.78 alpha` resting -> `brand.primary @ 0.92 alpha` selected) with luminous `border.subtle` and an `elevation.level1` shadow so it lifts off busy imagery. It is a `content`-layer translucent tint: no backdrop blur, no `GlassSurface`. The other variants carry no shadow.
 
 ### Sizes (`AuraChipSize`)
 
@@ -158,7 +158,7 @@ sizes:
 1. **Disabled (`!enabled`)**: Non-interactive, `interaction.disabledContainer`, `content.disabled`, zero press scale.
 2. **Pressed**: Tactile scale compression + `interaction.pressedOverlay` tint, latched for `minPressDurationMillis`.
 3. **Selected (`selected == true`)**: Active selected surface, `1dp` highlighted border (or solid fill on `Glass`), elevated content contrast.
-4. **Focused / Hovered**: Focus outline (`border.focus`) for keyboard navigation and subtle surface lift on pointer hover.
+4. **Focused / Hovered**: Focus outline (`border.focus`) for keyboard navigation and an `interaction.hoveredOverlay` state layer on pointer hover.
 5. **Default**: Resting unselected tokens.
 
 Clicks are debounced via `debounceIntervalMs` (default `200L` ms).
@@ -182,7 +182,7 @@ Disabled (`enabled == false`) across all variants resolves to `interaction.disab
 
 ## 6. Interaction Motion Contract
 
-- **Tactile Press**: Spring-driven scale down to `pressedScaleDefault` (`0.96f`) via `AuraTheme.motion.pressInSpring()`, with optional `leadingIcon` micro-scale to `leadingIconPressedScale` (`0.92f`) via `iconSpring()`.
+- **Tactile Press**: Spring-driven scale down to `pressedScaleDefault` (`0.96f`) via `AuraTheme.motion.pressInSpring()` (`Tag` uses the lighter-mass `pressedScaleGhost`, `0.95f`, because it has no fill), with optional `leadingIcon` micro-scale to `leadingIconPressedScale` (`0.92f`) via `iconSpring()`.
 - **Minimum Press Latch**: Holds pressed feedback for at least `AuraTheme.motion.minPressDurationMillis` (`110ms`) before releasing via `AuraTheme.motion.pressOutSpring()`, preventing vanished taps inside scrollable `LazyRow` strips.
 - **Selection Morph**: Container background, border color, and label/icon content color crossfade with `tween(AuraTheme.motion.stateChangeDurationMillis)`.
 - **Reduced Motion (`ANIMATOR_DURATION_SCALE == 0`)**: Keeps scale fixed at `1.0f` and switches selection/hover colors instantaneously (`0ms`).

@@ -133,7 +133,11 @@ sizes:
 
 ## 4. State Precedence & Behavior
 
-**State Precedence:** `Disabled` > `Pressed` > `Checked` / `Unchecked` (focused ring highlights `border.focus` when keyboard/DPAD focus is active on enabled controls).
+**State Precedence:** `Disabled` > `Pressed` > `Focused` > `Hovered` > `Checked` / `Unchecked`.
+
+- **Focused:** keyboard / D-pad focus draws the track border in `border.focus` at `2dp` on enabled controls.
+- **Hovered:** pointer hover composites `interaction.hoveredOverlay` over the track (`interaction.pressedOverlay` while pressed).
+- **Display-only (`onCheckedChange == null`):** no click action, but the root still exposes `Role.Switch` and its on/off `ToggleableState`.
 
 ```mermaid
 stateDiagram-v2
@@ -196,11 +200,11 @@ Consumes `AuraTheme.motion` exclusively (`AuraMotion`):
 
 ## 8. Accessibility & Guardrails
 
-- [ ] Interactive root registers `Role.Switch` via `Modifier.toggleable(value = checked, ...)` when `onCheckedChange != null`.
-- [ ] When `label != null`, TalkBack announces `"<label>, <description>, switch, on/off"` as a single focusable node rather than separate label + toggle nodes.
-- [ ] Standalone track enforces `defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)` and labeled rows enforce `heightIn(min = 48.dp)`.
-- [ ] Unchecked track border uses `border.strong` to preserve `>= 3:1` non-text contrast against `surface.sunken` in both Light and Dark themes.
-- [ ] Verified reduced-motion (`ANIMATOR_DURATION_SCALE = 0`) skips spring bounce without dropping state changes.
+- **Role / state:** the interactive root registers `Role.Switch` via `Modifier.toggleable(value = checked, ...)`; a display-only switch exposes the same role and state through `semantics`.
+- **Single node:** when `label != null`, TalkBack announces `"<label>, <description>, switch, on/off"` as one focusable node rather than separate label and toggle nodes.
+- **Touch target:** the standalone track enforces `defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)`; labeled rows enforce a `48dp` minimum height.
+- **Contrast:** the unchecked track border uses `border.strong` for `>= 3:1` non-text contrast against `surface.sunken` in Light and Dark.
+- **Reduced Motion:** (`ANIMATOR_DURATION_SCALE = 0`) skips the spring without dropping state changes.
 
 ---
 

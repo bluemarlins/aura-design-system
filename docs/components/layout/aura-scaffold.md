@@ -14,7 +14,6 @@ platforms:
 tokens:
   - "colors.background.primary"
   - "colors.content.primary"
-  - "layout.*"
   - "typography.bodyMedium"
 ---
 
@@ -131,11 +130,15 @@ Passive container: no interactive states. `innerPadding` resolves from measured 
 
 | Window / Ratio Profile | Scaffold Chrome & Inset Behavior |
 |---|---|
-| **`ExtraSmall` (`sw < 360dp`, Foldable Cover / `UltraTall`)** | Keeps `topBarHeight = 52dp` and narrow `12dp` inner margins so vertical scrolling viewport maximizes content visibility. |
-| **`Compact` (`360..599dp`, Phone Portrait)** | Standard `56dp` top bar clearance and `WindowInsets.systemBars` edge-to-edge propagation. |
-| **`Medium` + `Square` (Unfolded Foldable `~1:1`)** | Supplies full screen-width top/bottom chrome while inner `AuraAdaptiveTwoPane` splits body content `45% : 55%` inside `maxContentWidth = 840dp`. |
-| **`PhoneLandscape` + `UltraWide` (`width >= 600dp`, `height < 480dp`)** | Drops `topBarHeight` to `48dp` and preserves horizontal navigation-bar insets cleanly in `innerPadding.calculateLeft/Right`. |
-| **`Expanded` (`>= 840dp`, Tablet / DeX)** | Supports full-width background canvas (`background.primary`) with `64dp` header clearance and `1200dp` max centered content rail. |
+`AuraScaffold` does not size its slots: bar heights come from the `topBar` / `bottomBar` content (for example `AuraTopAppBar`, which picks `56dp` or `48dp` per profile), and `innerPadding` reports what was measured. Content-width rules (`AuraTheme.layout.screenMarginHorizontal`, `maxContentWidth`, two-pane split) are applied by the screen content, typically through `AuraAdaptiveTwoPane` / `AuraAdaptiveGrid`.
+
+| Window / Ratio Profile | Scaffold Chrome & Inset Behavior |
+|---|---|
+| **`ExtraSmall` (`sw < 360dp`, Foldable Cover / `UltraTall`)** | Measures the compact `topBar` the bar itself chooses and passes its exact height as top padding; content applies the `12dp` `screenMarginHorizontal`. |
+| **`Compact` (`360..599dp`, Phone Portrait)** | `innerPadding` = measured bar heights, falling back to `WindowInsets.systemBars` where a bar is absent (`SCF-001`, `SCF-002`). |
+| **`Medium` + `Square` (Unfolded Foldable `~1:1`)** | Full screen-width background and bars; the body splits itself (e.g. `AuraAdaptiveTwoPane`) inside `AuraTheme.layout.maxContentWidth`. |
+| **`PhoneLandscape` + `UltraWide` (`width >= 600dp`, `height < 480dp`)** | Keeps horizontal navigation-bar / cutout insets in `innerPadding.calculateLeft/Right` from `contentWindowInsets`. |
+| **`Expanded` (`>= 840dp`, Tablet / DeX)** | Full-width `background.primary` canvas; the FAB stays `16dp` from the bottom-end above the bottom bar; content centers itself within `maxContentWidth`. |
 
 ---
 

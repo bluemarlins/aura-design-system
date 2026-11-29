@@ -21,7 +21,7 @@ See [02-component-hierarchy.md](../02-component-hierarchy.md) for the full tree.
 |---|---|---|
 | [`AuraText`](aura-text.md) | Token-bound text rendering with content-color and text-style inheritance (`ProvideAuraContentColorTextStyle`) | Almost every component (`AuraButton`, `AuraTextField`, `AuraBadge`, `AuraSnackbar`, …) |
 | [`AuraIcon`](aura-icon.md) | Token-tinted `ImageVector` / `Painter` glyph with inherited content color | Icon slots of `AuraButton`, `AuraIconButton`, `AuraFab`, navigation chrome |
-| [`GlassSurface`](glass-surface.md) | Floating `Glass` / `LiquidGlass` material container sampling the live backdrop, with `Solid` fallback | `AuraTopAppBar`, `AuraBottomIsland`, `AuraDialog`, `AuraSearchBar`, `AuraSnackbar` |
+| [`GlassSurface`](glass-surface.md) | Floating `Glass` / `LiquidGlass` material container sampling the live backdrop, with `Solid` fallback | `AuraTopAppBar`, `AuraBottomIsland`, `AuraFab`, `AuraFloatingActionBar`, `AuraDropdownMenu`, `AuraDialog`, `AuraSearchBar`, `AuraSnackbar` |
 
 ---
 
@@ -45,3 +45,5 @@ See [02-component-hierarchy.md](../02-component-hierarchy.md) for the full tree.
 | Component | Deviation | Rule | Note |
 |---|---|---|---|
 | `AuraBottomIsland` | Draws item and split-action glyphs with `Image` + `ColorFilter.tint` instead of `AuraIcon` | `PRM-RULE-001` | Visually equivalent (explicit tint is passed). Migration candidate; no behavior change required. |
+| `AuraTopAppBar` / `FloatingTopPillBar` | Draws its built-in Back, Search, Bookmark, More, and menu glyphs on `Canvas` instead of `AuraIcon` | `PRM-RULE-001` | Keeps `:design-system` free of an icon dependency; each glyph receives an explicit tint, so content-color inheritance is not needed. Caller-supplied `navigationIcon` / `actions` still use `AuraIcon`. |
+| `AuraSearchBar`, `AuraDateTimePicker`, `AuraDialog`, `AuraDropdownMenu` | Draw magnifier, filter, chevron, alert, and check glyphs on `Canvas` | `PRM-RULE-001` | Same reason as above; every glyph takes an explicit token color. |
