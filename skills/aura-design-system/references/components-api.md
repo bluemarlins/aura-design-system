@@ -2,7 +2,7 @@
 
 All components live in `package io.github.bluemarlins.aura.component`. Call these composables directly—do **not** fall back to Material 3 equivalents.
 
-> **Note on `GlassStyle`:** `GlassStyle` (`FROSTED` = `AuraMaterial.Glass`, `LIQUID` = `AuraMaterial.LiquidGlass`) is `@Deprecated` in favor of `AuraMaterial` and `GlassStyle.toMaterial()`. `GlassSurface` and `LiquidMetaballBridge` take `material: AuraMaterial` (their `glassStyle` overloads are deprecated), though `FloatingBottomIsland`, `AuraBottomIsland`, `FloatingTopPillBar`, `MorphingMorePopover`, `AuraDialog`, and `AuraSearchBar` keep `glassStyle` parameters for compatibility (expect a deprecation warning when passing one). Every surface resolves its final rendering through `AuraTheme.effectiveMaterial(...)`, which never exceeds the `AuraTheme(material = ...)` ceiling.
+> **Note on `GlassStyle`:** `GlassStyle` (`FROSTED` = `AuraMaterial.Glass`, `LIQUID` = `AuraMaterial.LiquidGlass`) is `@Deprecated` in favor of `AuraMaterial` and `GlassStyle.toMaterial()`. `GlassSurface` and `LiquidMetaballBridge` take `material: AuraMaterial` (their `glassStyle` overloads are deprecated), though `FloatingBottomIsland`, `AuraBottomIsland`, `FloatingTopPillBar`, `MorphingMorePopover`, and `AuraDialog` keep `glassStyle` parameters for compatibility (`AuraSearchBar` now takes `material: AuraMaterial`; its `glassStyle` overload is deprecated) (expect a deprecation warning when passing one). Every surface resolves its final rendering through `AuraTheme.effectiveMaterial(...)`, which never exceeds the `AuraTheme(material = ...)` ceiling.
 
 ---
 
@@ -115,6 +115,7 @@ fun FloatingGlassScaffold(
     contentColor: Color = AuraTheme.colors.content.primary,
     adaptiveBarState: AuraAdaptiveBarState? = null,
     topBarClearance: Dp = ..., // 64.dp; with adaptiveBarState: 112.dp (48.dp on Compact height)
+    dismissOverlayLabel: String = "Dismiss", // screen-reader label of the overlay dismiss scrim
     content: @Composable (PaddingValues) -> Unit,
 )
 
@@ -214,7 +215,11 @@ fun AuraTopAppBar(
     expandedTitle: String? = null,
     expandedSubtitle: String? = null,
     inlineExpandedTitle: Boolean = false, // 1.2.0: large title shares the action row
+    isMenuOpen: Boolean = false, // keeps the bar visible (EnterAlways does not hide) while a menu is open
 )
+// Pinned / EnterAlways keep the resting title; only CompactOnScroll condenses it. EnterAlways follows
+// scroll direction. AdaptiveFloating ignores `style`. Floating styles cap at 640dp, centered.
+// FloatingTopPillBar(..., strings: AuraTopAppBarStrings = AuraTopAppBarStrings()) localizes Back/Search/Bookmark/More.
 
 @Composable
 fun FloatingTopPillBar(
@@ -482,6 +487,8 @@ fun AuraNumberField(
     allowDecimals: Boolean = true,
     formatThousands: Boolean = false,
     interactionSource: MutableInteractionSource? = null,
+    decreaseContentDescription: String = "Decrease", // localize stepper labels
+    increaseContentDescription: String = "Increase",
 )
 ```
 
@@ -497,11 +504,13 @@ fun AuraSearchBar(
     onSearch: ((String) -> Unit)? = null,
     placeholder: String = "Search...",
     surface: AuraSearchBarSurface = AuraSearchBarSurface.Solid,
-    glassStyle: GlassStyle = GlassStyle.FROSTED,
+    material: AuraMaterial = AuraMaterial.Glass, // used when surface = Glass
     enabled: Boolean = true,
     activeFilterCount: Int = 0,
     onFilterClick: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
+    clearContentDescription: String = "Clear search",
+    filterContentDescription: (activeFilterCount: Int) -> String = AuraSearchBarDefaultFilterContentDescription,
 )
 
 enum class AuraDateTimeMode { Date, DateTime, YearVintage }
@@ -522,7 +531,9 @@ fun AuraDateTimePicker(
     supportingText: String? = null,
     minYear: Int = 1950,
     maxYear: Int = 2030,
+    strings: AuraDateTimePickerStrings = AuraDateTimePickerStrings(), // a11y labels + "Time"; month/weekday names follow the locale
 )
+// Minutes step on the 5-minute grid. Day cells announce the ISO date ("2026-11-15") and their selected state.
 ```
 
 ### `AuraSwitch`, `AuraCheckbox`, `AuraRadio`, `AuraSlider`, `AuraRatingBar`
@@ -647,6 +658,7 @@ fun AuraBadge(
     maxCount: Int = 99,
     variant: AuraBadgeVariant = AuraBadgeVariant.Brand,
     size: AuraBadgeSize = AuraBadgeSize.Medium,
+    contentDescription: String? = null, // e.g. "3 unread"; replaces the bare number for screen readers
 )
 
 @Composable
@@ -721,6 +733,50 @@ fun AuraSnackbar(
     variant: AuraSnackbarVariant = AuraSnackbarVariant.Neutral,
     material: AuraMaterial = AuraMaterial.Solid,
     shape: Shape = AuraTheme.shapes.medium,
+)
+
+// Structured rows. One tap target per row: for a toggle row pass onClick and give the trailing
+// AuraSwitch / AuraCheckbox onCheckedChange = null (display-only, still announced with its state).
+@Composable
+fun AuraListItem(
+    headline: String,
+    modifier: Modifier = Modifier,
+    overline: String? = null,           // makes it three-line (88dp)
+    supportingText: String? = null,     // makes it two-line (72dp); one-line is 56dp
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    showDivider: Boolean = false,
+    supportingMaxLines: Int = 2,
+)
+
+// Modal sheet: drag down / scrim tap / Back dismiss via onDismissRequest; the caller sets visible = false.
+// Inside FloatingGlassScaffold it opens in the same-window overlay host (real glass); content scrolls
+// inside a Column, so pass plain composables, not a lazy list.
+@Composable
+fun AuraBottomSheet(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    material: AuraMaterial = AuraMaterial.Solid,
+    skipPartiallyExpanded: Boolean = true, // false: opens at a half-height detent when content is tall
+    dismissOnBackPress: Boolean = true,
+    dismissOnClickOutside: Boolean = true,
+    sheetContentDescription: String = "Bottom sheet",
+    dragHandleContentDescription: String = "Drag handle",
+    dismissContentDescription: String = "Dismiss",
+    content: @Composable ColumnScope.() -> Unit,
+)
+
+// Docked panel inside the layout: no scrim, no drag.
+@Composable
+fun AuraStandardBottomSheet(
+    modifier: Modifier = Modifier,
+    material: AuraMaterial = AuraMaterial.Solid,
+    showDragHandle: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
 )
 
 // 1.3.0 — loading placeholders. Render until the first data emission; never show empty-state copy while loading.
