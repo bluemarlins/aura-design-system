@@ -17,4 +17,6 @@ Aura Design System shifts top-level chrome from rigid full-bleed slabs to a **Ca
 | `AuraTopAppBar` | Navigation | Floating Pill / Capsule / Split / Docked top bar with Morphing Popover & Dual Glass (`chrome` layer) | `ready` |
 | `AuraBottomIsland` | Navigation | Floating Bottom Island with Split Action, Metaball Merge, & Elastic Sliding Pill (`chrome` layer, `Expressive` track) | `ready` |
 | `AuraAdaptiveBarState` | Navigation (state) | Scroll-linked phase coordinator syncing `AuraTopAppBar` (`AdaptiveFloating`) and `FloatingBottomIsland` hide/reveal | `ready` |
-| `AuraBottomSheet` | Navigation / Overlays | Floating modal & standard sheet surfaces (`spatial` layer, `level4` elevation, `Expressive` default, gesture-continuous drag/dismiss; principles only) | `planned` |
+| [`AuraBottomSheet`](../containment/aura-bottom-sheet.md) | Containment / Overlays | Modal & standard sheet surfaces (`spatial` layer, `level4` elevation, `Expressive` default, gesture-continuous drag/dismiss); specified under Containment | `ready` |
+| `AuraNavigationBar` | Navigation | Docked full-width bottom destination bar for screens that cannot use the floating `AuraBottomIsland` (no spec yet) | `planned` |
+| Tabs | Navigation | In-page section switching (`Tabs vs Segmented` is a planned Showcase card; no spec yet) | `planned` |
