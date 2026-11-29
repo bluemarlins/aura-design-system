@@ -10,7 +10,15 @@ import io.github.bluemarlins.aura.foundation.motion.AuraMotionProfile
 import io.github.bluemarlins.aura.foundation.theme.AuraMaterial
 import io.github.bluemarlins.aura.preview.catalog.CatalogCategory
 import io.github.bluemarlins.aura.preview.catalog.ComponentCatalog
+import io.github.bluemarlins.aura.preview.ui.BottomSheetPreviewScreen
 import io.github.bluemarlins.aura.preview.ui.ButtonPreviewScreen
+import io.github.bluemarlins.aura.preview.ui.DropdownMenuPreviewScreen
+import io.github.bluemarlins.aura.preview.ui.FloatingActionBarPreviewScreen
+import io.github.bluemarlins.aura.preview.ui.LayoutPreviewScreen
+import io.github.bluemarlins.aura.preview.ui.ListItemPreviewScreen
+import io.github.bluemarlins.aura.preview.ui.PrimitivesPreviewScreen
+import io.github.bluemarlins.aura.preview.ui.SkeletonPreviewScreen
+import io.github.bluemarlins.aura.preview.ui.TopAppBarMatrixPreviewScreen
 import io.github.bluemarlins.aura.preview.ui.CardPreviewScreen
 import io.github.bluemarlins.aura.preview.ui.CatalogHomeScreen
 import io.github.bluemarlins.aura.preview.ui.CheckboxPreviewScreen
@@ -65,6 +73,14 @@ private object PreviewRoutes {
     const val BADGE = "component/${ComponentCatalog.BADGE_ID}"
     const val PROGRESS_BAR = "component/${ComponentCatalog.PROGRESS_BAR_ID}"
     const val SNACKBAR = "component/${ComponentCatalog.SNACKBAR_ID}"
+    const val FLOATING_ACTION_BAR = "component/${ComponentCatalog.FLOATING_ACTION_BAR_ID}"
+    const val PRIMITIVES = "component/${ComponentCatalog.PRIMITIVES_ID}"
+    const val LAYOUT = "component/${ComponentCatalog.LAYOUT_ID}"
+    const val LIST_ITEM = "component/${ComponentCatalog.LIST_ITEM_ID}"
+    const val BOTTOM_SHEET = "component/${ComponentCatalog.BOTTOM_SHEET_ID}"
+    const val DROPDOWN_MENU = "component/${ComponentCatalog.DROPDOWN_MENU_ID}"
+    const val SKELETON = "component/${ComponentCatalog.SKELETON_ID}"
+    const val TOP_APP_BAR_STYLES = "component/${ComponentCatalog.TOP_APP_BAR_STYLES_ID}"
     const val PLANNED = "planned/{itemId}"
     const val SHOWCASE = "showcase/{groupId}"
 
@@ -99,6 +115,14 @@ private object PreviewRoutes {
         ComponentCatalog.BADGE_ID -> BADGE
         ComponentCatalog.PROGRESS_BAR_ID -> PROGRESS_BAR
         ComponentCatalog.SNACKBAR_ID -> SNACKBAR
+        ComponentCatalog.FLOATING_ACTION_BAR_ID -> FLOATING_ACTION_BAR
+        ComponentCatalog.PRIMITIVES_ID -> PRIMITIVES
+        ComponentCatalog.LAYOUT_ID -> LAYOUT
+        ComponentCatalog.LIST_ITEM_ID -> LIST_ITEM
+        ComponentCatalog.BOTTOM_SHEET_ID -> BOTTOM_SHEET
+        ComponentCatalog.DROPDOWN_MENU_ID -> DROPDOWN_MENU
+        ComponentCatalog.SKELETON_ID -> SKELETON
+        ComponentCatalog.TOP_APP_BAR_STYLES_ID -> TOP_APP_BAR_STYLES
         else -> null
     }
 }
@@ -282,6 +306,14 @@ fun PreviewNavGraph(
                 initialFocusSnackbar = true,
             )
         }
+        composable(PreviewRoutes.FLOATING_ACTION_BAR) { FloatingActionBarPreviewScreen(onBack = { navController.popBackStack() }) }
+        composable(PreviewRoutes.PRIMITIVES) { PrimitivesPreviewScreen(onBack = { navController.popBackStack() }) }
+        composable(PreviewRoutes.LAYOUT) { LayoutPreviewScreen(onBack = { navController.popBackStack() }) }
+        composable(PreviewRoutes.LIST_ITEM) { ListItemPreviewScreen(onBack = { navController.popBackStack() }) }
+        composable(PreviewRoutes.BOTTOM_SHEET) { BottomSheetPreviewScreen(onBack = { navController.popBackStack() }) }
+        composable(PreviewRoutes.DROPDOWN_MENU) { DropdownMenuPreviewScreen(onBack = { navController.popBackStack() }) }
+        composable(PreviewRoutes.SKELETON) { SkeletonPreviewScreen(onBack = { navController.popBackStack() }) }
+        composable(PreviewRoutes.TOP_APP_BAR_STYLES) { TopAppBarMatrixPreviewScreen(onBack = { navController.popBackStack() }) }
         composable(PreviewRoutes.TOP_APP_BAR) {
             FloatingNavigationPreviewScreen(
                 isDarkTheme = isDarkTheme,

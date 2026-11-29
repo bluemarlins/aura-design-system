@@ -315,6 +315,7 @@ fun SegmentedButtonPreviewScreen(onBack: () -> Unit) {
                             color = c.content.secondary,
                         )
                     }
+                    SegmentedNoSelectionSpecimen()
                 }
             },
         )

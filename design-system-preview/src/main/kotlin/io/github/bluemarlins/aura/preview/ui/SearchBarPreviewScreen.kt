@@ -48,7 +48,7 @@ import io.github.bluemarlins.aura.component.AuraSearchBarSurface
 import io.github.bluemarlins.aura.component.AuraSwitch
 import io.github.bluemarlins.aura.component.AuraSwitchSize
 import io.github.bluemarlins.aura.component.AuraText
-import io.github.bluemarlins.aura.component.GlassStyle
+import io.github.bluemarlins.aura.foundation.theme.AuraMaterial
 import io.github.bluemarlins.aura.component.LocalGlassBackdropState
 import io.github.bluemarlins.aura.component.glassBackdropSource
 import io.github.bluemarlins.aura.component.rememberGlassBackdropState
@@ -75,7 +75,7 @@ fun SearchBarPreviewScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var surface by remember { mutableStateOf(AuraSearchBarSurface.Solid) }
-    var glassStyle by remember { mutableStateOf(GlassStyle.LIQUID) }
+    var glassMaterial by remember { mutableStateOf(AuraMaterial.LiquidGlass) }
     var filterCount by remember { mutableIntStateOf(2) }
     var enabled by remember { mutableStateOf(true) }
     var lastSubmitted by remember { mutableStateOf("—") }
@@ -166,7 +166,7 @@ fun SearchBarPreviewScreen(
                                     onSearch = { lastSubmitted = it.ifBlank { "(empty)" } },
                                     placeholder = "Search bottles, regions, notes...",
                                     surface = surface,
-                                    glassStyle = glassStyle,
+                                    material = glassMaterial,
                                     enabled = enabled,
                                     activeFilterCount = filterCount,
                                     onFilterClick = { filterCount = (filterCount + 1) % 5 },
@@ -196,13 +196,13 @@ fun SearchBarPreviewScreen(
                     if (surface == AuraSearchBarSurface.Glass) {
                         AuraText(text = "Glass Optics", style = t.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GlassStyle.entries.forEach { preset ->
+                            listOf(AuraMaterial.Glass, AuraMaterial.LiquidGlass).forEach { preset ->
                                 AuraChipButton(
                                     label = preset.name,
-                                    selected = glassStyle == preset,
+                                    selected = glassMaterial == preset,
                                     variant = AuraChipVariant.Filter,
                                     size = AuraChipSize.Small,
-                                    onClick = { glassStyle = preset },
+                                    onClick = { glassMaterial = preset },
                                 )
                             }
                         }

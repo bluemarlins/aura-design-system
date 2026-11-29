@@ -4,18 +4,26 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.bluemarlins.aura.component.AuraBadge
 import io.github.bluemarlins.aura.component.AuraBadgeSize
 import io.github.bluemarlins.aura.component.AuraBadgeVariant
+import io.github.bluemarlins.aura.component.AuraBottomSheet
 import io.github.bluemarlins.aura.component.AuraButton
 import io.github.bluemarlins.aura.component.AuraButtonSize
 import io.github.bluemarlins.aura.component.AuraButtonVariant
 import io.github.bluemarlins.aura.component.AuraCard
 import io.github.bluemarlins.aura.component.AuraCardPadding
 import io.github.bluemarlins.aura.component.AuraCardVariant
+import io.github.bluemarlins.aura.component.AuraDialog
+import io.github.bluemarlins.aura.component.AuraDialogVariant
+import io.github.bluemarlins.aura.component.AuraListItem
 import io.github.bluemarlins.aura.component.AuraSnackbar
 import io.github.bluemarlins.aura.component.AuraSnackbarVariant
 import io.github.bluemarlins.aura.component.AuraText
@@ -101,7 +109,37 @@ val NotifyShowcase = ShowcaseGroup(
             },
         ),
         planned("토스트", "스낵바", "Toast", "Snackbar", "토스트: 액션 없는 짧은 확인. 스낵바: 되돌리기 같은 액션이 필요할 때.", "토스트에 액션 버튼을 넣지 않기."),
-        planned("모달", "바텀시트", "Modal", "Bottom sheet", "모달: 짧고 중요한 결정. 바텀시트: 맥락을 유지한 채 선택지·상세를 보여줄 때.", "긴 폼을 모달에 넣지 않기."),
+        ShowcaseComparison(
+            ko = listOf("모달", "바텀시트"),
+            en = listOf("Modal", "Bottom sheet"),
+            status = ShowcaseStatus.Ready,
+            useWhen = "모달: 짧고 중요한 결정. 바텀시트: 맥락을 유지한 채 선택지·상세를 보여줄 때.",
+            avoidWhen = "긴 폼을 모달에 넣지 않기. 시트를 드래그로만 닫게 하지 않기(SHEET-RULE-003).",
+            targetCatalogId = ComponentCatalog.BOTTOM_SHEET_ID,
+            specimen = {
+                var showDialog by remember { mutableStateOf(false) }
+                var showSheet by remember { mutableStateOf(false) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AuraButton(text = "모달", onClick = { showDialog = true }, variant = AuraButtonVariant.Outline, size = AuraButtonSize.Small)
+                    AuraButton(text = "바텀시트", onClick = { showSheet = true }, size = AuraButtonSize.Small)
+                }
+                AuraDialog(
+                    visible = showDialog,
+                    title = "기록을 삭제할까요?",
+                    message = "삭제한 기록은 되돌릴 수 없어요.",
+                    onConfirm = { showDialog = false },
+                    onDismissRequest = { showDialog = false },
+                    variant = AuraDialogVariant.Destructive,
+                    confirmText = "삭제",
+                    dismissText = "취소",
+                )
+                AuraBottomSheet(visible = showSheet, onDismissRequest = { showSheet = false }) {
+                    AuraListItem(headline = "공유", onClick = { showSheet = false })
+                    AuraListItem(headline = "복제", onClick = { showSheet = false })
+                    AuraListItem(headline = "보관함으로 이동", onClick = { showSheet = false })
+                }
+            },
+        ),
         planned("배너", "스낵바", "Banner", "Snackbar", "배너: 화면에 머무는 상태 안내. 스낵바: 일시적 결과.", "사라져도 되는 정보를 배너로 고정하지 않기."),
         planned("툴팁", "팝오버", "Tooltip", "Popover", "툴팁: 아이콘 라벨 같은 한 줄 설명. 팝오버: 조작이 포함된 작은 패널.", "툴팁에 필수 정보를 숨기지 않기."),
         planned("인라인 오류", "다이얼로그", "Inline error", "Dialog", "인라인: 입력 필드 옆에서 바로 고칠 수 있는 오류. 다이얼로그: 진행 불가 상황.", "필드 검증 오류를 다이얼로그로 띄우지 않기."),

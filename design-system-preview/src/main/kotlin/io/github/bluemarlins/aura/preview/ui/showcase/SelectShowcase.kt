@@ -1,6 +1,7 @@
 package io.github.bluemarlins.aura.preview.ui.showcase
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +13,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.bluemarlins.aura.component.AuraButton
+import io.github.bluemarlins.aura.component.AuraButtonSize
+import io.github.bluemarlins.aura.component.AuraButtonVariant
 import io.github.bluemarlins.aura.component.AuraCheckbox
+import io.github.bluemarlins.aura.component.AuraDropdownMenu
+import io.github.bluemarlins.aura.component.AuraMenuItem
+import io.github.bluemarlins.aura.component.AuraMenuSection
 import io.github.bluemarlins.aura.component.AuraChipButton
 import io.github.bluemarlins.aura.component.AuraChipSize
 import io.github.bluemarlins.aura.component.AuraRadio
@@ -106,6 +113,47 @@ val SelectShowcase = ShowcaseGroup(
             },
         ),
         planned("탭", "세그먼트", "Tabs", "Segmented", "탭: 서로 다른 콘텐츠 영역으로 이동. 세그먼트: 같은 데이터의 보기 방식 전환.", "탭을 필터 용도로 쓰지 않기."),
-        planned("드롭다운", "라디오", "Dropdown", "Radio", "드롭다운: 옵션이 많고 공간이 좁을 때. 라디오: 옵션이 5개 이하이고 한눈에 비교해야 할 때.", "옵션이 3개 이하인데 드롭다운으로 숨기지 않기."),
+        ShowcaseComparison(
+            ko = listOf("드롭다운", "라디오"),
+            en = listOf("Dropdown", "Radio"),
+            status = ShowcaseStatus.Ready,
+            useWhen = "드롭다운: 옵션이 많고 공간이 좁을 때. 라디오: 옵션이 5개 이하이고 한눈에 비교해야 할 때.",
+            avoidWhen = "옵션이 3개 이하인데 드롭다운으로 숨기지 않기.",
+            targetCatalogId = ComponentCatalog.DROPDOWN_MENU_ID,
+            specimen = {
+                var expanded by remember { mutableStateOf(false) }
+                var sort by remember { mutableIntStateOf(0) }
+                var currency by remember { mutableIntStateOf(0) }
+                val sortOptions = listOf("최신순", "평점순", "가격순")
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box {
+                        AuraButton(
+                            text = "정렬: ${sortOptions[sort]}",
+                            onClick = { expanded = true },
+                            variant = AuraButtonVariant.Outline,
+                            size = AuraButtonSize.Small,
+                        )
+                        AuraDropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false },
+                            sections = listOf(
+                                AuraMenuSection(
+                                    items = sortOptions.mapIndexed { i, label ->
+                                        AuraMenuItem(id = "$i", label = label, selected = i == sort)
+                                    },
+                                ),
+                            ),
+                            onItemClick = { sort = it.id.toInt() },
+                        )
+                    }
+                    listOf("원화 (KRW)", "달러 (USD)").forEachIndexed { index, label ->
+                        AuraRadio(selected = currency == index, onClick = { currency = index }, label = label)
+                    }
+                }
+            },
+        ),
     ),
 )

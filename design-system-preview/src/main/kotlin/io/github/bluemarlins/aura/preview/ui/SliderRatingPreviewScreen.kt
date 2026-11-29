@@ -222,6 +222,7 @@ fun SliderRatingPreviewScreen(
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
+            RatingVariantsSpecimen()
         }
     }
 

@@ -2,11 +2,13 @@ package io.github.bluemarlins.aura.preview.catalog
 
 enum class CatalogCategory(val label: String) {
     Foundation("Foundation & Tokens"),
+    Primitives("Primitives"),
     Actions("Actions & Controls"),
     Inputs("Data Input & Selection"),
     Navigation("Navigation & Hierarchy"),
     Containment("Containment & Surfaces"),
     Feedback("Feedback & Progress"),
+    Layout("Layout & Scaffold"),
     Showcase("Showcase & Guides"),
 }
 
@@ -33,6 +35,14 @@ object ComponentCatalog {
     const val FAB_ID = "fab"
     const val SEGMENTED_BUTTON_ID = "segmented-button"
     const val CHIP_BUTTON_ID = "chip-button"
+    const val FLOATING_ACTION_BAR_ID = "floating-action-bar"
+    const val PRIMITIVES_ID = "primitives"
+    const val LAYOUT_ID = "layout"
+    const val LIST_ITEM_ID = "list-item"
+    const val BOTTOM_SHEET_ID = "bottom-sheet"
+    const val DROPDOWN_MENU_ID = "dropdown-menu"
+    const val SKELETON_ID = "skeleton"
+    const val TOP_APP_BAR_STYLES_ID = "top-app-bar-styles"
     const val TEXT_FIELD_ID = "text-field"
     const val NUMBER_FIELD_ID = "number-field"
     const val SEARCH_BAR_ID = "search-bar"
@@ -87,6 +97,13 @@ object ComponentCatalog {
             status = CatalogStatus.Ready,
         ),
         CatalogItem(
+            id = PRIMITIVES_ID,
+            name = "AuraText, AuraIcon & GlassSurface",
+            category = CatalogCategory.Primitives,
+            description = "Content-color inheritance, icon tint resolution, Solid/Glass/LiquidGlass surfaces, and the Metaball bridge.",
+            status = CatalogStatus.Ready,
+        ),
+        CatalogItem(
             id = BUTTON_ID,
             name = "AuraButton",
             category = CatalogCategory.Actions,
@@ -119,6 +136,13 @@ object ComponentCatalog {
             name = "AuraChipButton",
             category = CatalogCategory.Actions,
             description = "Compact capsule toggle for filters and attribute tags.",
+            status = CatalogStatus.Ready,
+        ),
+        CatalogItem(
+            id = FLOATING_ACTION_BAR_ID,
+            name = "AuraFloatingActionBar",
+            category = CatalogCategory.Actions,
+            description = "Floating glass dock that keeps a task screen's Save action above the navigation bar and keyboard.",
             status = CatalogStatus.Ready,
         ),
         CatalogItem(
@@ -192,6 +216,13 @@ object ComponentCatalog {
             status = CatalogStatus.Ready,
         ),
         CatalogItem(
+            id = TOP_APP_BAR_STYLES_ID,
+            name = "AuraTopAppBar · Styles & Behaviors",
+            category = CatalogCategory.Navigation,
+            description = "Every style × surface with Pinned / EnterAlways / CompactOnScroll driven by a scroll slider, subContent, and menu lock.",
+            status = CatalogStatus.Ready,
+        ),
+        CatalogItem(
             id = BOTTOM_ISLAND_ID,
             name = "AuraBottomIsland · Split Island",
             category = CatalogCategory.Navigation,
@@ -203,6 +234,27 @@ object ComponentCatalog {
             name = "AuraCard",
             category = CatalogCategory.Containment,
             description = "Grouped surface container for related content.",
+            status = CatalogStatus.Ready,
+        ),
+        CatalogItem(
+            id = LIST_ITEM_ID,
+            name = "AuraListItem",
+            category = CatalogCategory.Containment,
+            description = "One-, two-, and three-line rows with leading/trailing slots and single-target toggle rows.",
+            status = CatalogStatus.Ready,
+        ),
+        CatalogItem(
+            id = BOTTOM_SHEET_ID,
+            name = "AuraBottomSheet",
+            category = CatalogCategory.Containment,
+            description = "Draggable modal sheet with optional half detent, plus the docked standard sheet.",
+            status = CatalogStatus.Ready,
+        ),
+        CatalogItem(
+            id = DROPDOWN_MENU_ID,
+            name = "AuraDropdownMenu",
+            category = CatalogCategory.Containment,
+            description = "Anchored sectioned menu with single-choice checks and real glass inside FloatingGlassScaffold.",
             status = CatalogStatus.Ready,
         ),
         CatalogItem(
@@ -241,17 +293,31 @@ object ComponentCatalog {
             status = CatalogStatus.Ready,
         ),
         CatalogItem(
+            id = SKELETON_ID,
+            name = "AuraSkeleton",
+            category = CatalogCategory.Feedback,
+            description = "Pulsing block and text-line placeholders that hold the shape of loading content.",
+            status = CatalogStatus.Ready,
+        ),
+        CatalogItem(
+            id = LAYOUT_ID,
+            name = "AuraScaffold, TwoPane & Grid",
+            category = CatalogCategory.Layout,
+            description = "Scaffold slots and insets, adaptive two-pane split with forceSinglePane, and the equal-width grid.",
+            status = CatalogStatus.Ready,
+        ),
+        CatalogItem(
             id = SHOWCASE_NOTIFY_ID,
             name = "사용자에게 알리기",
             category = CatalogCategory.Showcase,
-            description = "Snackbar, Dialog, Badge, and planned Toast / Banner / Tooltip compared by how much they interrupt.",
+            description = "Snackbar, Dialog, Bottom sheet, Badge, and planned Toast / Banner / Tooltip compared by how much they interrupt.",
             status = CatalogStatus.Ready,
         ),
         CatalogItem(
             id = SHOWCASE_SELECT_ID,
             name = "사용자가 고르게 하기",
             category = CatalogCategory.Showcase,
-            description = "Switch vs Checkbox, Radio vs Checkbox, Segmented vs Chip, and which one fits the choice.",
+            description = "Switch vs Checkbox, Radio vs Checkbox, Segmented vs Chip, Dropdown vs Radio, and which one fits the choice.",
             status = CatalogStatus.Ready,
         ),
         CatalogItem(
@@ -272,7 +338,7 @@ object ComponentCatalog {
             id = SHOWCASE_PROGRESS_ID,
             name = "기다림·진행 보여주기",
             category = CatalogCategory.Showcase,
-            description = "Linear vs Step progress, Badge vs Chip, and planned Spinner vs Skeleton.",
+            description = "Linear vs Step progress, Badge vs Chip, Skeleton vs empty state, and planned Spinner vs Skeleton.",
             status = CatalogStatus.Ready,
         ),
         CatalogItem(
