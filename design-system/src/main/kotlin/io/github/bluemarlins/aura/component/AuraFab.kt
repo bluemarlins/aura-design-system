@@ -205,10 +205,11 @@ fun AuraFab(
         label = "AuraFabIconScale",
     )
 
+    // §6: padding travels with the label container on the same spatial spring.
     val dpAnimSpec = if (reducedMotion) {
         snap<Dp>()
     } else {
-        tween(durationMillis = motion.stateChangeDurationMillis)
+        motion.spatialSpring()
     }
     val startPadding by animateDpAsState(
         targetValue = if (showExtendedLabel) dims.startPaddingExtended else 0.dp,
@@ -229,7 +230,7 @@ fun AuraFab(
     val overlayColor = when {
         !isInteractive -> Color.Transparent
         isPressed -> colors.interaction.pressedOverlay
-        isHovered -> colors.interaction.pressedOverlay.copy(alpha = 0.06f)
+        isHovered -> colors.interaction.hoveredOverlay
         else -> Color.Transparent
     }
     val borderWidth = if (isFocused && enabled) 2.dp else 1.dp
@@ -280,12 +281,14 @@ fun AuraFab(
                     label = "AuraFabLoadingCrossfade",
                 ) { isLoadingState ->
                     if (isLoadingState) {
-                        AuraFabSpinner(
-                            color = animatedIconColor,
-                            size = dims.iconSize,
-                            strokeWidth = dims.spinnerStrokeWidth,
-                            reducedMotion = reducedMotion,
-                        )
+                        Box(modifier = Modifier.auraPart(PartSpecId, "progressIndicator")) {
+                            AuraFabSpinner(
+                                color = animatedIconColor,
+                                size = dims.iconSize,
+                                strokeWidth = dims.spinnerStrokeWidth,
+                                reducedMotion = reducedMotion,
+                            )
+                        }
                     } else {
                         Box(
                             modifier = Modifier
@@ -325,6 +328,7 @@ fun AuraFab(
                         Spacer(modifier = Modifier.width(dims.iconLabelGap))
                         AuraText(
                             text = text.orEmpty(),
+                            modifier = Modifier.auraPart(PartSpecId, "label"),
                             color = animatedContentColor,
                             style = dims.labelStyle,
                             maxLines = 1,
@@ -361,7 +365,7 @@ fun AuraFab(
                         .defaultMinSize(minWidth = dims.containerHeight)
                         .fillMaxHeight()
                         .background(overlayColor, CircleShape)
-                        .padding(start = startPadding, end = endPadding),
+                        .padding(start = startPadding.coerceAtLeast(0.dp), end = endPadding.coerceAtLeast(0.dp)),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                     content = rowContent,
@@ -395,7 +399,7 @@ fun AuraFab(
                             Modifier
                         },
                     )
-                    .padding(start = startPadding, end = endPadding),
+                    .padding(start = startPadding.coerceAtLeast(0.dp), end = endPadding.coerceAtLeast(0.dp)),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
                 content = rowContent,

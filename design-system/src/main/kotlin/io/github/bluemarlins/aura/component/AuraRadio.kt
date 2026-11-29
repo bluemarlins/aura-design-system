@@ -93,7 +93,7 @@ fun AuraRadio(
         label = "AuraRadioRingScale",
     )
 
-    val targetRingFill = if (!enabled && !selected) {
+    val targetRingFill = if (!enabled) {
         colors.interaction.disabledContainer
     } else {
         colors.surface.default
@@ -128,7 +128,7 @@ fun AuraRadio(
     val pressOverlay = when {
         !isInteractive -> Color.Transparent
         isPressed -> colors.interaction.pressedOverlay
-        isHovered -> colors.interaction.pressedOverlay.copy(alpha = 0.06f)
+        isHovered -> colors.interaction.hoveredOverlay
         else -> Color.Transparent
     }
 
@@ -165,6 +165,7 @@ fun AuraRadio(
             if (dotScale > 0.01f) {
                 Box(
                     modifier = Modifier
+                        .auraPart(PartSpecId, "dot")
                         .size(RadioDotSize)
                         .graphicsLayer {
                             scaleX = dotScale
@@ -190,14 +191,17 @@ fun AuraRadio(
     } else {
         Row(
             modifier = modifier
+                .auraPart(PartSpecId, "root")
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = MinRadioTouchTarget)
                 .then(selectModifier)
-                .padding(vertical = 6.dp),
-            verticalAlignment = if (description == null) Alignment.CenterVertically else Alignment.Top,
+                // Top-aligned so the indicator stays on the first line when the label wraps (§7);
+                // a single-line row still centers: 12 + 24 (bodyLarge line) + 12 = 48dp.
+                .padding(vertical = if (description == null) 12.dp else 6.dp),
+            verticalAlignment = Alignment.Top,
         ) {
             Box(
-                modifier = Modifier.padding(top = if (description == null) 0.dp else 2.dp),
+                modifier = Modifier.padding(top = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 radioVisual()
@@ -209,12 +213,14 @@ fun AuraRadio(
             ) {
                 AuraText(
                     text = label,
+                    modifier = Modifier.auraPart(PartSpecId, "label"),
                     style = typography.bodyLarge,
                     color = if (enabled) colors.content.primary else colors.content.disabled,
                 )
                 if (description != null) {
                     AuraText(
                         text = description,
+                        modifier = Modifier.auraPart(PartSpecId, "description"),
                         style = typography.bodySmall,
                         color = if (enabled) colors.content.secondary else colors.content.disabled,
                     )

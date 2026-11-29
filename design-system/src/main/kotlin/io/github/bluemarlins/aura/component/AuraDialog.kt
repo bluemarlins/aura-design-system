@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -26,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -34,10 +34,15 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import io.github.bluemarlins.aura.foundation.auraPart
+import io.github.bluemarlins.aura.foundation.layout.AuraDisplayRatio
+import io.github.bluemarlins.aura.foundation.layout.AuraWidthClass
+import io.github.bluemarlins.aura.foundation.layout.AuraWindowInfo
 import io.github.bluemarlins.aura.foundation.theme.AuraColorMode
 import io.github.bluemarlins.aura.foundation.motion.AuraEasing
 import io.github.bluemarlins.aura.foundation.motion.AuraMotionProfile
@@ -61,7 +66,30 @@ enum class AuraDialogVariant {
     Glass,
 }
 
+/** Matches `AuraTheme.shapes.extraLarge`; passed to GlassSurface as its corner hint. */
 private val DialogCornerRadius = 24.dp
+
+private const val PartSpecId = "aura.component.dialog"
+
+/** Width and inner padding of the dialog surface per window profile (§7). */
+private data class AuraDialogSizing(
+    val outerHorizontalPadding: Dp,
+    val widthFraction: Float,
+    val minWidth: Dp,
+    val maxWidth: Dp,
+    val innerPadding: Dp,
+)
+
+private fun resolveAuraDialogSizing(window: AuraWindowInfo): AuraDialogSizing = when {
+    window.widthClass == AuraWidthClass.ExtraSmall ->
+        AuraDialogSizing(0.dp, widthFraction = 0.94f, minWidth = 0.dp, maxWidth = Dp.Infinity, innerPadding = 20.dp)
+    window.widthClass == AuraWidthClass.Expanded ->
+        AuraDialogSizing(20.dp, widthFraction = 1f, minWidth = 280.dp, maxWidth = 440.dp, innerPadding = 24.dp)
+    window.displayRatio == AuraDisplayRatio.Square ->
+        AuraDialogSizing(20.dp, widthFraction = 1f, minWidth = 280.dp, maxWidth = 400.dp, innerPadding = 24.dp)
+    else ->
+        AuraDialogSizing(20.dp, widthFraction = 1f, minWidth = 280.dp, maxWidth = 380.dp, innerPadding = 24.dp)
+}
 
 /**
  * Focused modal confirmation and alert surface implementing the `aura.component.dialog` specification.
@@ -132,6 +160,8 @@ fun AuraDialog(
 
     if (!mounted) return
 
+    val sizing = resolveAuraDialogSizing(AuraTheme.window)
+
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
@@ -149,7 +179,7 @@ fun AuraDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = sizing.outerHorizontalPadding)
                 .graphicsLayer {
                     scaleX = containerScale.value
                     scaleY = containerScale.value
@@ -168,14 +198,14 @@ fun AuraDialog(
                 dismissText = dismissText,
                 confirmEnabled = confirmEnabled,
                 content = content,
+                innerPadding = sizing.innerPadding,
                 modifier = modifier
                     .semantics {
                         this[AuraMotionScaleKey] = containerScale.value
                         this[AuraMotionProgressKey] = containerAlpha.value
                     }
-                    .widthIn(min = 280.dp, max = 420.dp)
-                    .fillMaxWidth()
-                    .background(Color.Transparent, RoundedCornerShape(DialogCornerRadius)),
+                    .widthIn(min = sizing.minWidth, max = sizing.maxWidth)
+                    .fillMaxWidth(sizing.widthFraction),
             )
         }
     }
@@ -195,16 +225,17 @@ internal fun AuraDialogSurfaceCard(
     confirmEnabled: Boolean,
     content: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    innerPadding: Dp = 24.dp,
 ) {
     val colors = AuraTheme.colors
     val typography = AuraTheme.typography
-    val shape = RoundedCornerShape(DialogCornerRadius)
+    val shape = AuraTheme.shapes.extraLarge
 
     val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(innerPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -214,6 +245,7 @@ internal fun AuraDialogSurfaceCard(
                 if (variant == AuraDialogVariant.Destructive) {
                     Box(
                         modifier = Modifier
+                            .auraPart(PartSpecId, "alertEmblem")
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(colors.status.error.subtle),
@@ -309,7 +341,7 @@ internal fun AuraDialogSurfaceCard(
     when (variant) {
         AuraDialogVariant.Glass -> {
             GlassSurface(
-                modifier = modifier,
+                modifier = modifier.auraPart(PartSpecId, "root"),
                 glassStyle = glassStyle,
                 shape = shape,
                 cornerRadiusHint = DialogCornerRadius,
@@ -320,8 +352,11 @@ internal fun AuraDialogSurfaceCard(
         }
 
         AuraDialogVariant.Standard, AuraDialogVariant.Destructive -> {
+            val level4 = AuraTheme.elevation.level4
             Box(
                 modifier = modifier
+                    .auraPart(PartSpecId, "root")
+                    .shadow(elevation = level4.elevation, shape = shape, clip = false)
                     .clip(shape)
                     .background(colors.surface.floating)
                     .border(1.dp, colors.border.subtle, shape),

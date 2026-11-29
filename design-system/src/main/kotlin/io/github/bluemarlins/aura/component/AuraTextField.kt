@@ -106,14 +106,15 @@ private fun resolveAuraTextFieldColors(
     }
 
     val borderWidth = when (variant) {
-        AuraTextFieldVariant.Outlined -> if (activeFocus) 2.dp else 1.dp
+        AuraTextFieldVariant.Outlined -> if (activeFocus || activeError) 2.dp else 1.dp
         AuraTextFieldVariant.Filled -> if (activeFocus || activeError) 1.5.dp else 1.dp
         AuraTextFieldVariant.Paperless -> if (activeFocus || activeError) 2.dp else 1.dp
     }
 
+    // ReadOnly outranks Error: a read-only field keeps neutral label/footer/counter tints.
     val label = when {
         !enabled -> colors.content.disabled
-        isError -> colors.status.error.solid
+        activeError -> colors.status.error.solid
         activeFocus -> colors.brand.primary
         else -> colors.content.secondary
     }
@@ -123,12 +124,12 @@ private fun resolveAuraTextFieldColors(
     val affix = if (!enabled) colors.content.disabled else colors.content.secondary
     val footer = when {
         !enabled -> colors.content.disabled
-        isError -> colors.status.error.solid
+        activeError -> colors.status.error.solid
         else -> colors.content.secondary
     }
     val counter = when {
         !enabled -> colors.content.disabled
-        isError -> colors.status.error.solid
+        activeError -> colors.status.error.solid
         else -> colors.content.tertiary
     }
     val cursor = when {
@@ -272,33 +273,14 @@ fun AuraTextField(
         }
     }
 
-    val inputTextStyle = typography.bodyLarge.copy(
-        color = resolvedColors.text,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-    )
-    val placeholderStyle = typography.bodyLarge.copy(
-        color = resolvedColors.placeholder,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-    )
+    val inputTextStyle = typography.bodyLarge.copy(color = resolvedColors.text)
+    val placeholderStyle = typography.bodyLarge.copy(color = resolvedColors.placeholder)
     val affixStyle = typography.bodyMedium.copy(
         color = resolvedColors.affix,
         fontWeight = FontWeight.Medium,
     )
 
     Column(modifier = modifier) {
-        if (!label.isNullOrBlank()) {
-            AuraText(
-                text = label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = resolvedColors.label,
-                style = typography.labelMedium,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-        }
-
         BasicTextField(
             value = value,
             onValueChange = sanitizedOnValueChange,
@@ -320,21 +302,36 @@ fun AuraTextField(
             interactionSource = interactionSource,
             cursorBrush = SolidColor(resolvedColors.cursor),
             decorationBox = { innerTextField ->
-                AuraTextFieldContainer(
-                    variant = variant,
-                    resolvedColors = resolvedColors,
-                    singleLine = singleLine,
-                    effectiveMaxLines = effectiveMaxLines,
-                    showPlaceholder = value.isEmpty() && !placeholder.isNullOrEmpty(),
-                    placeholder = placeholder.orEmpty(),
-                    placeholderStyle = placeholderStyle,
-                    prefixText = prefixText,
-                    suffixText = suffixText,
-                    affixStyle = affixStyle,
-                    leadingIcon = leadingIcon,
-                    trailingIcon = trailingIcon,
-                    innerTextField = innerTextField,
-                )
+                // The label sits inside the decoration box so it merges into the field's
+                // semantics node: TalkBack announces "<label>, <value>, edit box" (INP-RULE-004).
+                Column {
+                    if (!label.isNullOrBlank()) {
+                        AuraText(
+                            text = label,
+                            modifier = Modifier.auraPart(PartSpecId, "label"),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = resolvedColors.label,
+                            style = typography.labelMedium,
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                    }
+                    AuraTextFieldContainer(
+                        variant = variant,
+                        resolvedColors = resolvedColors,
+                        singleLine = singleLine,
+                        effectiveMaxLines = effectiveMaxLines,
+                        showPlaceholder = value.isEmpty() && !placeholder.isNullOrEmpty(),
+                        placeholder = placeholder.orEmpty(),
+                        placeholderStyle = placeholderStyle,
+                        prefixText = prefixText,
+                        suffixText = suffixText,
+                        affixStyle = affixStyle,
+                        leadingIcon = leadingIcon,
+                        trailingIcon = trailingIcon,
+                        innerTextField = innerTextField,
+                    )
+                }
             },
         )
 

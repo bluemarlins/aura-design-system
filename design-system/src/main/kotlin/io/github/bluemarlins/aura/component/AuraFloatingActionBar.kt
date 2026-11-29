@@ -10,7 +10,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.bluemarlins.aura.foundation.auraPart
 import io.github.bluemarlins.aura.foundation.motion.AuraMotionProgressKey
 import io.github.bluemarlins.aura.foundation.theme.AuraColorMode
 import io.github.bluemarlins.aura.foundation.theme.AuraMaterial
@@ -70,7 +75,8 @@ fun AuraFloatingActionBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .imePadding()
+            // Above the navigation bar, and above the soft keyboard while typing.
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
             .padding(
                 horizontal = AuraFloatingActionBarDefaults.HorizontalMargin,
                 vertical = AuraFloatingActionBarDefaults.BottomMargin,
@@ -89,6 +95,7 @@ fun AuraFloatingActionBar(
             modifier = Modifier
                 .widthIn(max = AuraFloatingActionBarDefaults.MaxWidth)
                 .fillMaxWidth()
+                .auraPart(PartSpecId, "root")
                 .testTag(AuraFloatingActionBarTestTag),
             material = material,
             shape = RoundedCornerShape(AuraFloatingActionBarDefaults.CornerRadius),
@@ -103,6 +110,7 @@ fun AuraFloatingActionBar(
                     AuraText(
                         text = supportingText,
                         modifier = Modifier
+                            .auraPart(PartSpecId, "supportingText")
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp),
                         style = AuraTheme.typography.bodySmall,
@@ -117,7 +125,9 @@ fun AuraFloatingActionBar(
                         AuraFloatingActionBarDefaults.CornerRadius - AuraFloatingActionBarDefaults.InnerPadding,
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .auraPart(PartSpecId, "content")
+                            .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         content = content,
@@ -127,6 +137,8 @@ fun AuraFloatingActionBar(
         }
     }
 }
+
+private const val PartSpecId = "aura.component.floating-action-bar"
 
 object AuraFloatingActionBarDefaults {
     /** Dock height with a single `Large` action row; pass to `FloatingGlassScaffold(bottomIslandHeight = ...)`. */

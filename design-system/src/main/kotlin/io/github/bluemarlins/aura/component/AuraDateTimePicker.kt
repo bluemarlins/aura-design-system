@@ -14,14 +14,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +38,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,8 +46,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.bluemarlins.aura.foundation.auraPart
 import io.github.bluemarlins.aura.foundation.theme.AuraColorMode
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
+import java.time.DayOfWeek
+import java.time.Month
+import java.time.format.TextStyle as JavaTextStyle
+import java.util.Locale
 
 /**
  * Temporal selection mode for [AuraDateTimePicker].
@@ -54,12 +63,35 @@ enum class AuraDateTimeMode {
     YearVintage,
 }
 
-private val MonthNames = listOf(
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
+/**
+ * Screen-reader labels and the time-row title used by [AuraDateTimePicker]. Month and weekday
+ * names are not here: they come from the device locale (`java.time`). Pass translated strings
+ * for apps whose UI language is not English.
+ */
+@Immutable
+data class AuraDateTimePickerStrings(
+    val previousMonth: String = "Previous month",
+    val nextMonth: String = "Next month",
+    val previousYears: String = "Previous years",
+    val nextYears: String = "Next years",
+    val time: String = "Time",
+    val decreaseHour: String = "Decrease hour",
+    val increaseHour: String = "Increase hour",
+    val decreaseMinute: String = "Decrease minute",
+    val increaseMinute: String = "Increase minute",
 )
 
-private val WeekdayShortLabels = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+private const val PartSpecId = "aura.component.date-time-picker"
+
+/** Every interactive part keeps a 48dp touch target (DTP-RULE-001); visuals sit inside it. */
+private val PickerTouchTarget = 48.dp
+private val PickerCellVisualHeight = 40.dp
+
+/** Minutes step by five and snap to the 5-minute grid (§3 `DateTime`). */
+private const val MinuteStep = 5
+
+/** Years shown on one `YearVintage` page; the header arrows jump a whole page. */
+private const val YearsPerPage = 12
 
 internal fun isLeapYear(year: Int): Boolean =
     (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
@@ -77,10 +109,28 @@ internal fun firstDayOfWeekSunday(year: Int, month: Int): Int {
     return (y + y / 4 - y / 100 + y / 400 + t[(month - 1).coerceIn(0, 11)] + 1) % 7
 }
 
+/** Next minute on the 5-minute grid in [direction] (`+1` / `-1`), wrapping within the hour. */
+internal fun stepMinute(minute: Int, direction: Int): Int {
+    val safe = minute.coerceIn(0, 59)
+    val next = if (direction > 0) {
+        (safe / MinuteStep + 1) * MinuteStep
+    } else {
+        val floor = (safe / MinuteStep) * MinuteStep
+        if (floor == safe) safe - MinuteStep else floor
+    }
+    return (next + 60) % 60
+}
+
+/** ISO `yyyy-MM-dd` text announced for a day cell (§8). */
+internal fun isoDate(year: Int, month: Int, day: Int): String =
+    "%04d-%02d-%02d".format(Locale.ROOT, year, month, day)
+
 private fun padTwoDigits(n: Int): String = if (n < 10) "0$n" else n.toString()
 
 /**
  * Structured calendar date, time-slot, and vintage-year selector implementing `aura.component.date-time-picker`.
+ *
+ * @param strings Screen-reader labels and the time-row title; month and weekday names follow the device locale.
  */
 @Composable
 fun AuraDateTimePicker(
@@ -98,9 +148,11 @@ fun AuraDateTimePicker(
     supportingText: String? = null,
     minYear: Int = 1950,
     maxYear: Int = 2030,
+    strings: AuraDateTimePickerStrings = AuraDateTimePickerStrings(),
 ) {
     val colors = AuraTheme.colors
     val typography = AuraTheme.typography
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val safeMinYear = minOf(minYear, maxYear)
     val safeMaxYear = maxOf(minYear, maxYear)
     val clampedMonth = selectedMonth.coerceIn(1, 12)
@@ -110,9 +162,7 @@ fun AuraDateTimePicker(
     var displayYear by remember(clampedYear) { mutableIntStateOf(clampedYear) }
     var displayMonth by remember(clampedMonth) { mutableIntStateOf(clampedMonth) }
 
-    // Page base for YearVintage 12-year matrix
-    val yearsPerPage = 12
-    val initialPageStart = (((clampedYear - safeMinYear) / yearsPerPage) * yearsPerPage + safeMinYear)
+    val initialPageStart = (((clampedYear - safeMinYear) / YearsPerPage) * YearsPerPage + safeMinYear)
         .coerceIn(safeMinYear, safeMaxYear)
     var vintageStartYear by remember(clampedYear, safeMinYear, safeMaxYear) {
         mutableIntStateOf(initialPageStart)
@@ -125,6 +175,7 @@ fun AuraDateTimePicker(
         if (!label.isNullOrBlank()) {
             AuraText(
                 text = label,
+                modifier = Modifier.auraPart(PartSpecId, "label"),
                 style = typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                 color = if (enabled) colors.content.secondary else colors.content.disabled,
             )
@@ -132,6 +183,7 @@ fun AuraDateTimePicker(
 
         Column(
             modifier = Modifier
+                .auraPart(PartSpecId, "root")
                 .fillMaxWidth()
                 .clip(AuraTheme.shapes.large)
                 .background(if (enabled) colors.surface.default else colors.interaction.disabledContainer)
@@ -140,25 +192,24 @@ fun AuraDateTimePicker(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (mode == AuraDateTimeMode.YearVintage) {
-                val pageEnd = minOf(safeMaxYear, vintageStartYear + yearsPerPage - 1)
+                val pageEnd = minOf(safeMaxYear, vintageStartYear + YearsPerPage - 1)
                 PickerHeaderBar(
                     title = "$vintageStartYear – $pageEnd",
                     canStepBack = enabled && vintageStartYear > safeMinYear,
                     canStepForward = enabled && pageEnd < safeMaxYear,
-                    prevContentDescription = "Previous years",
-                    nextContentDescription = "Next years",
+                    prevContentDescription = strings.previousYears,
+                    nextContentDescription = strings.nextYears,
                     onPrevious = {
-                        vintageStartYear = (vintageStartYear - yearsPerPage).coerceAtLeast(safeMinYear)
+                        vintageStartYear = (vintageStartYear - YearsPerPage).coerceAtLeast(safeMinYear)
                     },
                     onNext = {
-                        vintageStartYear = (vintageStartYear + yearsPerPage)
-                            .coerceAtMost((safeMaxYear - yearsPerPage + 1).coerceAtLeast(safeMinYear))
+                        vintageStartYear = (vintageStartYear + YearsPerPage)
+                            .coerceAtMost((safeMaxYear - YearsPerPage + 1).coerceAtLeast(safeMinYear))
                     },
                 )
 
-                val pageYears = (vintageStartYear..pageEnd).toList()
-                val rows = pageYears.chunked(4)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val rows = (vintageStartYear..pageEnd).toList().chunked(4)
+                Column(modifier = Modifier.selectableGroup()) {
                     rows.forEach { rowYears ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -169,6 +220,8 @@ fun AuraDateTimePicker(
                                 if (yearVal != null) {
                                     PickerCellPill(
                                         text = yearVal.toString(),
+                                        partId = "yearCell",
+                                        contentDescription = yearVal.toString(),
                                         selected = yearVal == clampedYear,
                                         enabled = enabled,
                                         modifier = Modifier.weight(1f),
@@ -187,13 +240,14 @@ fun AuraDateTimePicker(
             } else {
                 val canStepPrevMonth = enabled && (displayYear > safeMinYear || displayMonth > 1)
                 val canStepNextMonth = enabled && (displayYear < safeMaxYear || displayMonth < 12)
+                val monthName = Month.of(displayMonth).getDisplayName(JavaTextStyle.FULL_STANDALONE, locale)
 
                 PickerHeaderBar(
-                    title = "${MonthNames[displayMonth - 1]} $displayYear",
+                    title = "$monthName $displayYear",
                     canStepBack = canStepPrevMonth,
                     canStepForward = canStepNextMonth,
-                    prevContentDescription = "Previous month",
-                    nextContentDescription = "Next month",
+                    prevContentDescription = strings.previousMonth,
+                    nextContentDescription = strings.nextMonth,
                     onPrevious = {
                         if (displayMonth > 1) {
                             displayMonth -= 1
@@ -212,10 +266,12 @@ fun AuraDateTimePicker(
                     },
                 )
 
+                // Sunday-first week, matching firstDayOfWeekSunday.
+                val weekdays = listOf(DayOfWeek.SUNDAY) + DayOfWeek.values().filter { it != DayOfWeek.SUNDAY }
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    WeekdayShortLabels.forEach { dayName ->
+                    weekdays.forEach { day ->
                         AuraText(
-                            text = dayName,
+                            text = day.getDisplayName(JavaTextStyle.SHORT_STANDALONE, locale),
                             style = typography.labelSmall,
                             color = colors.content.tertiary,
                             textAlign = TextAlign.Center,
@@ -226,25 +282,24 @@ fun AuraDateTimePicker(
 
                 val firstWeekday = firstDayOfWeekSunday(displayYear, displayMonth)
                 val totalDays = daysInMonth(displayYear, displayMonth)
-                val totalSlots = firstWeekday + totalDays
-                val weekCount = ((totalSlots + 6) / 7).coerceAtLeast(1)
+                val weekCount = ((firstWeekday + totalDays + 6) / 7).coerceAtLeast(1)
 
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.selectableGroup()) {
                     for (week in 0 until weekCount) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             for (col in 0 until 7) {
-                                val slotIndex = week * 7 + col
-                                val dayNum = slotIndex - firstWeekday + 1
+                                val dayNum = week * 7 + col - firstWeekday + 1
                                 if (dayNum in 1..totalDays) {
-                                    val isSelected = displayYear == clampedYear &&
-                                        displayMonth == clampedMonth &&
-                                        dayNum == clampedDay
                                     PickerCellPill(
                                         text = dayNum.toString(),
-                                        selected = isSelected,
+                                        partId = "dayCell",
+                                        contentDescription = isoDate(displayYear, displayMonth, dayNum),
+                                        selected = displayYear == clampedYear &&
+                                            displayMonth == clampedMonth &&
+                                            dayNum == clampedDay,
                                         enabled = enabled,
                                         isCircle = true,
                                         modifier = Modifier.weight(1f),
@@ -273,7 +328,7 @@ fun AuraDateTimePicker(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AuraText(
-                            text = "Time",
+                            text = strings.time,
                             style = typography.labelLarge,
                             color = if (enabled) colors.content.primary else colors.content.disabled,
                         )
@@ -284,16 +339,10 @@ fun AuraDateTimePicker(
                             TimeUnitStepper(
                                 valueText = padTwoDigits(safeHour),
                                 enabled = enabled,
-                                decrementDescription = "Decrease hour",
-                                incrementDescription = "Increase hour",
-                                onDecrement = {
-                                    val nextH = if (safeHour == 0) 23 else safeHour - 1
-                                    onTimeChange?.invoke(nextH, safeMinute)
-                                },
-                                onIncrement = {
-                                    val nextH = (safeHour + 1) % 24
-                                    onTimeChange?.invoke(nextH, safeMinute)
-                                },
+                                decrementDescription = strings.decreaseHour,
+                                incrementDescription = strings.increaseHour,
+                                onDecrement = { onTimeChange?.invoke((safeHour + 23) % 24, safeMinute) },
+                                onIncrement = { onTimeChange?.invoke((safeHour + 1) % 24, safeMinute) },
                             )
                             AuraText(
                                 text = ":",
@@ -303,16 +352,10 @@ fun AuraDateTimePicker(
                             TimeUnitStepper(
                                 valueText = padTwoDigits(safeMinute),
                                 enabled = enabled,
-                                decrementDescription = "Decrease minute",
-                                incrementDescription = "Increase minute",
-                                onDecrement = {
-                                    val nextM = (safeMinute - 5 + 60) % 60
-                                    onTimeChange?.invoke(safeHour, nextM)
-                                },
-                                onIncrement = {
-                                    val nextM = (safeMinute + 5) % 60
-                                    onTimeChange?.invoke(safeHour, nextM)
-                                },
+                                decrementDescription = strings.decreaseMinute,
+                                incrementDescription = strings.increaseMinute,
+                                onDecrement = { onTimeChange?.invoke(safeHour, stepMinute(safeMinute, -1)) },
+                                onIncrement = { onTimeChange?.invoke(safeHour, stepMinute(safeMinute, 1)) },
                             )
                         }
                     }
@@ -323,6 +366,7 @@ fun AuraDateTimePicker(
         if (!supportingText.isNullOrBlank()) {
             AuraText(
                 text = supportingText,
+                modifier = Modifier.auraPart(PartSpecId, "supportingText"),
                 style = typography.bodySmall,
                 color = if (enabled) colors.content.secondary else colors.content.disabled,
             )
@@ -344,7 +388,9 @@ private fun PickerHeaderBar(
     val typography = AuraTheme.typography
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .auraPart(PartSpecId, "monthHeader")
+            .fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -368,17 +414,14 @@ private fun PickerHeaderBar(
     }
 }
 
+/** Shared tactile press: compress to `pressedScaleDefault` on press-in / press-out springs (§6). */
 @Composable
-private fun HeaderChevronButton(
-    isNext: Boolean,
+private fun rememberPickerPressScale(
+    interactionSource: MutableInteractionSource,
     enabled: Boolean,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
-    val colors = AuraTheme.colors
+): Float {
     val motion = AuraTheme.motion
     val reducedMotion = rememberAuraReducedMotion()
-    val interactionSource = remember { MutableInteractionSource() }
     val isPressed by rememberAuraTactilePressed(
         interactionSource = interactionSource,
         minPressDurationMillis = motion.minPressDurationMillis,
@@ -390,13 +433,26 @@ private fun HeaderChevronButton(
             isPressed -> motion.pressInSpring()
             else -> motion.pressOutSpring()
         },
-        label = "PickerArrowScale",
+        label = "AuraPickerPressScale",
     )
+    return scale
+}
+
+@Composable
+private fun HeaderChevronButton(
+    isNext: Boolean,
+    enabled: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val colors = AuraTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale = rememberPickerPressScale(interactionSource, enabled)
     val glyphColor = if (enabled) colors.content.primary else colors.content.disabled
 
     Box(
         modifier = Modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+            .size(PickerTouchTarget)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -435,9 +491,15 @@ private fun HeaderChevronButton(
     }
 }
 
+/**
+ * One selectable day or year: a 48dp-tall touch target around a 40dp visual pill (circle for
+ * days). Announced as a radio button with its full value and selected state.
+ */
 @Composable
 private fun PickerCellPill(
     text: String,
+    partId: String,
+    contentDescription: String,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -453,15 +515,17 @@ private fun PickerCellPill(
         interactionSource = interactionSource,
         minPressDurationMillis = motion.minPressDurationMillis,
     )
+    val scale = rememberPickerPressScale(interactionSource, enabled)
+    val colorSpec = if (reducedMotion) snap<Color>() else tween(durationMillis = motion.stateChangeDurationMillis)
 
     val containerColor by animateColorAsState(
         targetValue = when {
-            !enabled && selected -> colors.content.disabled.copy(alpha = 0.25f)
+            !enabled -> Color.Transparent
             selected -> colors.brand.primary
-            isPressed && enabled -> colors.surface.sunken
+            isPressed -> colors.surface.sunken
             else -> Color.Transparent
         },
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = motion.stateChangeDurationMillis),
+        animationSpec = colorSpec,
         label = "PickerCellBg",
     )
     val contentColor by animateColorAsState(
@@ -470,31 +534,21 @@ private fun PickerCellPill(
             selected -> colors.brand.onPrimary
             else -> colors.content.primary
         },
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = motion.stateChangeDurationMillis),
+        animationSpec = colorSpec,
         label = "PickerCellFg",
     )
-    val scale by animateFloatAsState(
-        targetValue = if (!reducedMotion && enabled && isPressed) motion.pressedScaleDefault else 1f,
-        animationSpec = when {
-            reducedMotion -> snap()
-            isPressed -> motion.pressInSpring()
-            else -> motion.pressOutSpring()
-        },
-        label = "PickerCellScale",
-    )
+    // A disabled picker still shows which value is chosen: an outline ring instead of a fill.
+    val ringColor = if (!enabled && selected) colors.border.default else Color.Transparent
 
     val shape = if (isCircle) CircleShape else RoundedCornerShape(10.dp)
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 40.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(shape)
-            .background(containerColor)
-            .clickable(
+            .auraPart(PartSpecId, partId)
+            .heightIn(min = PickerTouchTarget)
+            .semantics { this.contentDescription = contentDescription }
+            .selectable(
+                selected = selected,
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
@@ -503,13 +557,26 @@ private fun PickerCellPill(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        AuraText(
-            text = text,
-            style = typography.monoMedium.copy(
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            ),
-            color = contentColor,
-        )
+        Box(
+            modifier = Modifier
+                .then(if (isCircle) Modifier.size(PickerCellVisualHeight) else Modifier.fillMaxWidth().height(PickerCellVisualHeight))
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(shape)
+                .background(containerColor)
+                .border(1.5.dp, ringColor, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            AuraText(
+                text = text,
+                style = typography.monoMedium.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = contentColor,
+            )
+        }
     }
 }
 
@@ -532,38 +599,52 @@ private fun TimeUnitStepper(
             .border(1.dp, colors.border.subtle, RoundedCornerShape(10.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .defaultMinSize(minWidth = 36.dp, minHeight = 40.dp)
-                .semantics { contentDescription = decrementDescription }
-                .clickable(enabled = enabled, role = Role.Button, onClick = onDecrement),
-            contentAlignment = Alignment.Center,
-        ) {
-            AuraText(
-                text = "−",
-                style = typography.labelLarge,
-                color = if (enabled) colors.content.secondary else colors.content.disabled,
-            )
-        }
+        TimeStepKey(symbol = "−", description = decrementDescription, enabled = enabled, onClick = onDecrement)
         AuraText(
             text = valueText,
             style = typography.monoMedium,
             color = if (enabled) colors.content.primary else colors.content.disabled,
-            modifier = Modifier.padding(horizontal = 4.dp),
+            modifier = Modifier.padding(horizontal = 2.dp),
         )
-        Box(
-            modifier = Modifier
-                .defaultMinSize(minWidth = 36.dp, minHeight = 40.dp)
-                .semantics { contentDescription = incrementDescription }
-                .clickable(enabled = enabled, role = Role.Button, onClick = onIncrement),
-            contentAlignment = Alignment.Center,
-        ) {
-            AuraText(
-                text = "+",
-                style = typography.labelLarge,
-                color = if (enabled) colors.content.secondary else colors.content.disabled,
+        TimeStepKey(symbol = "+", description = incrementDescription, enabled = enabled, onClick = onIncrement)
+    }
+}
+
+@Composable
+private fun TimeStepKey(
+    symbol: String,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = AuraTheme.colors
+    val typography = AuraTheme.typography
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale = rememberPickerPressScale(interactionSource, enabled)
+
+    Box(
+        modifier = Modifier
+            .auraPart(PartSpecId, "timeStepper")
+            .size(PickerTouchTarget)
+            .semantics { contentDescription = description }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
             )
-        }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        AuraText(
+            text = symbol,
+            style = typography.labelLarge,
+            color = if (enabled) colors.content.secondary else colors.content.disabled,
+        )
     }
 }
 

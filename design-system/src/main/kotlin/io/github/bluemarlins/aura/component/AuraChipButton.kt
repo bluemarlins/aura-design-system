@@ -170,7 +170,7 @@ fun AuraChipButton(
     val overlayColor = when {
         !enabled -> Color.Transparent
         isPressed -> colors.interaction.pressedOverlay
-        isHovered -> colors.interaction.pressedOverlay.copy(alpha = 0.06f)
+        isHovered -> colors.interaction.hoveredOverlay
         else -> Color.Transparent
     }
 
@@ -271,7 +271,7 @@ fun AuraChipButton(
                 if (trailingIcon != null) {
                     Spacer(modifier = Modifier.width(4.dp))
                     Box(
-                        modifier = Modifier.size(iconSize),
+                        modifier = Modifier.auraPart(PartSpecId, "trailingIcon").size(iconSize),
                         contentAlignment = Alignment.Center,
                     ) {
                         trailingIcon()

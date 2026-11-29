@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.bluemarlins.aura.foundation.auraPart
 import io.github.bluemarlins.aura.foundation.theme.AuraColorMode
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
 
@@ -30,6 +31,8 @@ enum class AuraDividerOrientation {
     Horizontal,
     Vertical,
 }
+
+private const val PartSpecId = "aura.component.divider"
 
 /**
  * Semantic contrast strength for [AuraDivider].
@@ -79,7 +82,9 @@ fun AuraDivider(
     }
 
     Box(
-        modifier = layoutModifier.background(dividerColor),
+        modifier = layoutModifier
+            .auraPart(PartSpecId, "root")
+            .background(dividerColor),
     )
 }
 

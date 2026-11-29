@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import io.github.bluemarlins.aura.foundation.auraPart
 import io.github.bluemarlins.aura.foundation.motion.AuraMotionProfile
 import io.github.bluemarlins.aura.foundation.motion.AuraMotionProgressKey
 import io.github.bluemarlins.aura.foundation.theme.AuraMaterial
@@ -92,7 +93,13 @@ data class AuraMenuSection(
 private val MenuCornerRadius = 18.dp
 private val MenuItemCornerRadius = 12.dp
 private val MenuItemHorizontalInset = 6.dp
-private val MenuItemMinHeight = 42.dp
+/** Item rows keep the 48dp minimum touch target (§8). */
+private val MenuItemMinHeight = 48.dp
+
+/** Item press depth (§6.2); shallower than the Glass chrome default so a dense list stays calm. */
+private const val MenuItemPressedScale = 0.97f
+
+private const val PartSpecId = "aura.component.dropdown-menu"
 private val MenuMinWidth = 180.dp
 private val MenuMaxWidth = 236.dp
 private val MenuWindowMargin = 12.dp
@@ -244,8 +251,12 @@ fun AuraDropdownMenu(
 
     if (!mounted) return
 
+    // The provider reports whether it flipped the menu above the trigger, so the Popup path scales
+    // from the same corner as the overlay path (bottom-end when flipped, mirrored in RTL).
+    var popupOpenedUpward by remember { mutableStateOf(false) }
+    val popupLayoutDirection = LocalLayoutDirection.current
     val positionProvider = remember(marginPx) {
-        DropdownMenuPositionProvider(marginPx = marginPx)
+        DropdownMenuPositionProvider(marginPx = marginPx, onPlaced = { popupOpenedUpward = it })
     }
 
     Popup(
@@ -262,14 +273,17 @@ fun AuraDropdownMenu(
             material = material,
             scale = scale.value,
             alpha = alpha.value,
-            transformOrigin = TransformOrigin(1f, 0f),
+            transformOrigin = TransformOrigin(
+                pivotFractionX = if (popupLayoutDirection == LayoutDirection.Ltr) 1f else 0f,
+                pivotFractionY = if (popupOpenedUpward) 1f else 0f,
+            ),
             modifier = modifier,
         )
     }
 }
 
 @Composable
-private fun DropdownMenuSurface(
+internal fun DropdownMenuSurface(
     sections: List<AuraMenuSection>,
     onItemClick: (AuraMenuItem) -> Unit,
     material: AuraMaterial,
@@ -288,6 +302,7 @@ private fun DropdownMenuSurface(
     // never clips or pops in at the end of the entrance animation.
     GlassSurface(
         modifier = modifier
+            .auraPart(PartSpecId, "root")
             .semantics { this[AuraMotionProgressKey] = clampedAlpha }
             .graphicsLayer {
                 scaleX = scale
@@ -313,7 +328,11 @@ private fun DropdownMenuSurface(
         ) {
             sections.forEachIndexed { index, section ->
                 if (index > 0) {
-                    AuraDivider(modifier = Modifier.padding(vertical = 4.dp, horizontal = 12.dp))
+                    AuraDivider(
+                        modifier = Modifier
+                            .auraPart(PartSpecId, "divider")
+                            .padding(vertical = 4.dp, horizontal = 12.dp),
+                    )
                 }
                 MenuSection(
                     section = section,
@@ -341,6 +360,7 @@ private fun MenuSection(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
+                .auraPart(PartSpecId, "sectionTitle")
                 .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)
                 .semantics { heading() },
         )
@@ -374,11 +394,12 @@ private fun MenuItemRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = MenuItemMinHeight)
             .padding(horizontal = MenuItemHorizontalInset)
+            .auraPart(PartSpecId, "item")
+            .heightIn(min = MenuItemMinHeight)
             .clip(RoundedCornerShape(MenuItemCornerRadius))
             .background(selectedBackground)
-            .fluidPressScale(interaction)
+            .fluidPressScale(interaction, pressedScale = MenuItemPressedScale)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -434,13 +455,18 @@ private fun MenuCheckGlyph(color: Color, size: Dp) {
  */
 internal class DropdownMenuPositionProvider(
     private val marginPx: Int,
+    private val onPlaced: (openedUpward: Boolean) -> Unit = {},
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset = dropdownMenuOffset(anchorBounds, windowSize, layoutDirection, popupContentSize, marginPx)
+    ): IntOffset {
+        val offset = dropdownMenuOffset(anchorBounds, windowSize, layoutDirection, popupContentSize, marginPx)
+        onPlaced(popupContentSize.height > 0 && offset.y < anchorBounds.top)
+        return offset
+    }
 }
 
 internal fun dropdownMenuOffset(

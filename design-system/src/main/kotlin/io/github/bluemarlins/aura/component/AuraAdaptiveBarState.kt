@@ -76,7 +76,7 @@ internal fun resolveAdaptiveFloatingBarPhase(
     }
 
     // FAB-09: Compact Docked when IME is visible or vertical viewport height < 480dp.
-    if (isImeVisible || windowHeightDp < 480) {
+    if (isImeVisible || windowHeightDp < AdaptiveBarThresholds.CompactHeightBreakpoint.value) {
         return AdaptiveFloatingBarPhase.CompactDocked
     }
 
@@ -390,7 +390,7 @@ class AuraAdaptiveBarState internal constructor(
             isScrollableContent &&
             !isPinned &&
             !isImeVisible &&
-            windowHeightDp >= 480
+            windowHeightDp >= AdaptiveBarThresholds.CompactHeightBreakpoint.value
         ) {
             val absDelta = abs(accumulatedDeltaPx)
             if (absDelta >= jitterSlopPx) {

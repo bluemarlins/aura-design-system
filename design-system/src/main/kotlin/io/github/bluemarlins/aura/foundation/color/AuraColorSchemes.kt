@@ -77,6 +77,7 @@ object AuraColorSchemes {
                 onSelected = Blue700,
                 disabledContainer = Neutral100,
                 scrim = Neutral1000.copy(alpha = 0.40f),
+                hoveredOverlay = Neutral1000.copy(alpha = 0.06f),
             ),
         )
     }
@@ -149,6 +150,7 @@ object AuraColorSchemes {
                 onSelected = Blue200,
                 disabledContainer = Neutral850,
                 scrim = Neutral1000.copy(alpha = 0.65f),
+                hoveredOverlay = Neutral0.copy(alpha = 0.06f),
             ),
         )
     }

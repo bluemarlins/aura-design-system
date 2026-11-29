@@ -6,10 +6,12 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,14 +34,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.bluemarlins.aura.foundation.auraPart
 import io.github.bluemarlins.aura.foundation.theme.AuraColorMode
@@ -51,6 +62,9 @@ private val SliderMinTouchHeight = 48.dp
 private val SliderTrackHeight = 6.dp
 private val SliderThumbRadius = 11.dp
 private val SliderThumbHaloRadius = 20.dp
+
+/** Arrow-key resolution of a continuous slider: one press moves 5% of the range. */
+private const val KeyboardContinuousIntervals = 20
 
 internal fun quantizeFraction(
     rawFraction: Float,
@@ -103,10 +117,16 @@ fun AuraSlider(
     val motion = AuraTheme.motion
     val reducedMotion = rememberAuraReducedMotion()
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
     val resolvedInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
 
     val targetFraction = valueToFraction(value, valueRange)
+    // isPressed grows the thumb for any touch; isDragging alone switches the fraction to 1:1 tracking,
+    // so a tap on the track still glides there on selectionSpring (§6.2).
+    var isPressed by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
+    val isFocused by resolvedInteractionSource.collectIsFocusedAsState()
+    val thumbShadowAlpha = AuraTheme.elevation.level2.keyShadowAlpha
     var trackWidthPx by remember { mutableFloatStateOf(0f) }
 
     val currentOnValueChange by rememberUpdatedState(onValueChange)
@@ -120,11 +140,12 @@ fun AuraSlider(
         animationSpec = if (reducedMotion || isDragging) snap() else motion.selectionSpring(),
         label = "AuraSliderFraction",
     )
+    val isGrabbed = isPressed || isDragging
     val thumbScale by animateFloatAsState(
-        targetValue = if (isDragging && enabled && !reducedMotion) motion.grabScale else 1f,
+        targetValue = if (isGrabbed && enabled && !reducedMotion) motion.grabScale else 1f,
         animationSpec = when {
             reducedMotion -> snap()
-            isDragging -> motion.pressInSpring()
+            isGrabbed -> motion.pressInSpring()
             else -> motion.pressOutSpring()
         },
         label = "AuraSliderThumbScale",
@@ -151,6 +172,17 @@ fun AuraSlider(
         }
     }
 
+    // One arrow-key press moves one step on a stepped slider, or 5% of the range when continuous.
+    fun stepBy(direction: Int) {
+        val intervals = if (currentSteps > 0) currentSteps + 1 else KeyboardContinuousIntervals
+        val fraction = valueToFraction(currentValue, currentValueRange) + direction.toFloat() / intervals
+        val updated = fractionToValue(fraction.coerceIn(0f, 1f), currentValueRange, currentSteps)
+        if (updated != currentValue) {
+            currentOnValueChange(updated)
+            currentOnFinished?.invoke()
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -161,6 +193,11 @@ fun AuraSlider(
                 if (valueLabel != null) {
                     stateDescription = valueLabel
                 }
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = value.coerceIn(valueRange.start, valueRange.endInclusive),
+                    range = valueRange,
+                    steps = steps.coerceAtLeast(0),
+                )
                 setProgress { target ->
                     if (!enabled) return@setProgress false
                     val clampedTarget = target.coerceIn(currentValueRange.start, currentValueRange.endInclusive)
@@ -208,16 +245,28 @@ fun AuraSlider(
                 .height(SliderMinTouchHeight)
                 .auraPart(PartSpecId, "root")
                 .onSizeChanged { trackWidthPx = it.width.toFloat() }
+                .onKeyEvent { event ->
+                    if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    val rtl = layoutDirection == LayoutDirection.Rtl
+                    when (event.key) {
+                        Key.DirectionRight -> { stepBy(if (rtl) -1 else 1); true }
+                        Key.DirectionLeft -> { stepBy(if (rtl) 1 else -1); true }
+                        Key.DirectionUp -> { stepBy(1); true }
+                        Key.DirectionDown -> { stepBy(-1); true }
+                        else -> false
+                    }
+                }
+                .focusable(enabled = enabled, interactionSource = resolvedInteractionSource)
                 .pointerInput(enabled) {
                     if (!enabled) return@pointerInput
                     detectTapGestures(
                         onPress = { offset ->
                             val press = PressInteraction.Press(offset)
                             resolvedInteractionSource.tryEmit(press)
-                            isDragging = true
+                            isPressed = true
                             updateFromPointerX(offset.x)
                             val released = tryAwaitRelease()
-                            isDragging = false
+                            isPressed = false
                             if (released) {
                                 resolvedInteractionSource.tryEmit(PressInteraction.Release(press))
                                 currentOnFinished?.invoke()
@@ -257,7 +306,8 @@ fun AuraSlider(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            val haloColor = colors.brand.primary.copy(alpha = if (isDragging && enabled) 0.18f else 0f)
+            val haloColor = colors.brand.primary.copy(alpha = if (isGrabbed && enabled) 0.18f else 0f)
+            val focusRingColor = if (isFocused && enabled && !isGrabbed) colors.border.focus else Color.Transparent
             val thumbFill = if (enabled) colors.surface.default else colors.interaction.disabledContainer
             val thumbRing = if (enabled) colors.brand.primary else colors.content.disabled
             val activeTickColor = colors.brand.onPrimary.copy(alpha = 0.78f)
@@ -320,8 +370,16 @@ fun AuraSlider(
                     )
                 }
                 val scaledRadius = thumbRadiusPx * thumbScale
+                if (focusRingColor.alpha > 0f) {
+                    drawCircle(
+                        color = focusRingColor,
+                        radius = scaledRadius + 4.dp.toPx(),
+                        center = Offset(thumbX, centerY),
+                        style = Stroke(width = 2.dp.toPx()),
+                    )
+                }
                 drawCircle(
-                    color = Color.Black.copy(alpha = 0.14f),
+                    color = Color.Black.copy(alpha = thumbShadowAlpha),
                     radius = scaledRadius + 1.dp.toPx(),
                     center = Offset(thumbX, centerY + 1.5.dp.toPx()),
                 )

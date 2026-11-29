@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -27,9 +26,17 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.bluemarlins.aura.foundation.auraPart
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
+
+private const val PartSpecId = "aura.component.card"
+
+/** Strength of the `interaction.selectedContainer` wash on a selected solid card. */
+private const val SelectionTintAlpha = 0.36f
 
 enum class AuraCardVariant {
     Elevated,
@@ -73,8 +80,7 @@ fun AuraCard(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val cornerRadius = if (variant == AuraCardVariant.Glass) 20.dp else 16.dp
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = if (variant == AuraCardVariant.Glass) AuraTheme.shapes.extraLarge else AuraTheme.shapes.large
     val elevation = when {
         !enabled -> 0.dp
         variant == AuraCardVariant.Elevated -> AuraTheme.elevation.level2.elevation
@@ -131,16 +137,16 @@ fun AuraCard(
         label = "AuraCardBorderColor",
     )
 
-    val selectionTint = if (enabled && selected) {
-        val alpha = if (variant == AuraCardVariant.Glass) 0.22f else 0.36f
-        colors.interaction.selectedContainer.copy(alpha = alpha)
+    // Glass keeps its surface.floating fill when selected; only the brand border marks it (§5).
+    val selectionTint = if (enabled && selected && variant != AuraCardVariant.Glass) {
+        colors.interaction.selectedContainer.copy(alpha = SelectionTintAlpha)
     } else {
         Color.Transparent
     }
     val pressOverlay = when {
         !isInteractive -> Color.Transparent
         isPressed -> colors.interaction.pressedOverlay
-        isHovered -> colors.interaction.pressedOverlay.copy(alpha = 0.05f)
+        isHovered -> colors.interaction.hoveredOverlay
         else -> Color.Transparent
     }
 
@@ -184,6 +190,8 @@ fun AuraCard(
         .background(pressOverlay, shape)
         .border(width = borderWidth, color = animatedBorderColor, shape = shape)
         .then(clickableModifier)
+        .then(if (selected) Modifier.semantics { this.selected = true } else Modifier)
+        .auraPart(PartSpecId, "root")
 
     Box(modifier = cardModifier) {
         CompositionLocalProvider(LocalAuraContentColor provides colors.content.primary) {

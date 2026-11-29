@@ -51,6 +51,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -245,6 +248,7 @@ fun FloatingGlassScaffold(
     } else {
         64.dp
     },
+    dismissOverlayLabel: String = "Dismiss",
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val colors = AuraTheme.colors
@@ -439,11 +443,15 @@ fun FloatingGlassScaffold(
                                     alpha = AuraTheme.elevation.level1.scrimAlpha,
                                 ),
                             )
+                            // Screen readers announce the scrim as a labelled dismiss button.
                             .clickable(
                                 interactionSource = dismissInteraction,
                                 indication = null,
+                                onClickLabel = dismissOverlayLabel,
+                                role = Role.Button,
                                 onClick = onDismissOverlay,
-                            ),
+                            )
+                            .semantics { contentDescription = dismissOverlayLabel },
                     )
                 }
                 overlay(backdropState)

@@ -38,7 +38,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import io.github.bluemarlins.aura.foundation.auraPart
 import io.github.bluemarlins.aura.foundation.motion.AuraMotionProgressKey
 import io.github.bluemarlins.aura.foundation.motion.AuraMotionScaleKey
@@ -180,7 +183,7 @@ fun AuraSwitch(
     val pressOverlay = when {
         !isInteractive -> Color.Transparent
         isPressed -> colors.interaction.pressedOverlay
-        isHovered -> colors.interaction.pressedOverlay.copy(alpha = 0.06f)
+        isHovered -> colors.interaction.hoveredOverlay
         else -> Color.Transparent
     }
 
@@ -194,10 +197,18 @@ fun AuraSwitch(
             onValueChange = onCheckedChange,
         )
     } else {
-        Modifier
+        // Display-only switch: still announce Role.Switch and its on/off state, with no click action.
+        Modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(checked)
+        }
     }
 
-    val borderWidth = if (isFocused && enabled) 2.dp else 1.5.dp
+    val borderWidth = when {
+        !enabled -> 1.dp
+        isFocused -> 2.dp
+        else -> 1.5.dp
+    }
     val trackShape = RoundedCornerShape(dims.trackHeight / 2f)
 
     val trackVisual: @Composable () -> Unit = {
@@ -254,6 +265,7 @@ fun AuraSwitch(
     } else {
         Row(
             modifier = modifier
+                .auraPart(PartSpecId, "root")
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = MinSwitchTouchTarget)
                 .then(motionSemantics)
@@ -268,12 +280,14 @@ fun AuraSwitch(
             ) {
                 AuraText(
                     text = label,
+                    modifier = Modifier.auraPart(PartSpecId, "label"),
                     style = typography.bodyLarge,
                     color = if (enabled) colors.content.primary else colors.content.disabled,
                 )
                 if (description != null) {
                     AuraText(
                         text = description,
+                        modifier = Modifier.auraPart(PartSpecId, "description"),
                         style = typography.bodySmall,
                         color = if (enabled) colors.content.secondary else colors.content.disabled,
                     )

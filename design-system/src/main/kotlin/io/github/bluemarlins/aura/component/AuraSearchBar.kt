@@ -50,6 +50,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.bluemarlins.aura.foundation.auraPart
 import io.github.bluemarlins.aura.foundation.theme.AuraColorMode
+import io.github.bluemarlins.aura.foundation.theme.AuraMaterial
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
 
 /**
@@ -67,10 +68,26 @@ private const val PartSpecId = "aura.component.search-bar"
 private val SearchBarMinHeight = 52.dp
 private val SearchBarShape = RoundedCornerShape(50)
 
+/** Glass tint strength while disabled, so the bar reads as inactive without turning opaque. */
+private const val DisabledGlassAlpha = 0.55f
+
 /**
- * Instant query search input implementing the `aura.component.search-bar` specification.
+ * Default accessible label of the filter button: `"Filter (N active)"`, or `"Filter results"`
+ * when no filter is active. Pass a localized lambda through `filterContentDescription`.
  */
+val AuraSearchBarDefaultFilterContentDescription: (Int) -> String = { activeCount ->
+    if (activeCount > 0) "Filter ($activeCount active)" else "Filter results"
+}
+
+/** Superseded by the overload taking `material: AuraMaterial`; kept so existing callers compile. */
 @Suppress("DEPRECATION")
+@Deprecated(
+    message = "Pass material: AuraMaterial instead of glassStyle.",
+    replaceWith = ReplaceWith(
+        "AuraSearchBar(query, onQueryChange, modifier, onSearch, placeholder, surface, glassStyle.toMaterial(), " +
+            "enabled, activeFilterCount, onFilterClick, interactionSource, clearContentDescription)",
+    ),
+)
 @Composable
 fun AuraSearchBar(
     query: String,
@@ -79,12 +96,48 @@ fun AuraSearchBar(
     onSearch: ((String) -> Unit)? = null,
     placeholder: String = "Search...",
     surface: AuraSearchBarSurface = AuraSearchBarSurface.Solid,
-    glassStyle: GlassStyle = GlassStyle.FROSTED,
+    glassStyle: GlassStyle,
     enabled: Boolean = true,
     activeFilterCount: Int = 0,
     onFilterClick: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
     clearContentDescription: String = "Clear search",
+) = AuraSearchBar(
+    query = query,
+    onQueryChange = onQueryChange,
+    modifier = modifier,
+    onSearch = onSearch,
+    placeholder = placeholder,
+    surface = surface,
+    material = glassStyle.toMaterial(),
+    enabled = enabled,
+    activeFilterCount = activeFilterCount,
+    onFilterClick = onFilterClick,
+    interactionSource = interactionSource,
+    clearContentDescription = clearContentDescription,
+)
+
+/**
+ * Instant query search input implementing the `aura.component.search-bar` specification.
+ *
+ * @param material Glass recipe used when [surface] is [AuraSearchBarSurface.Glass]
+ * ([AuraMaterial.Glass] frosted or [AuraMaterial.LiquidGlass]); capped by `AuraTheme.material`.
+ */
+@Composable
+fun AuraSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    onSearch: ((String) -> Unit)? = null,
+    placeholder: String = "Search...",
+    surface: AuraSearchBarSurface = AuraSearchBarSurface.Solid,
+    material: AuraMaterial = AuraMaterial.Glass,
+    enabled: Boolean = true,
+    activeFilterCount: Int = 0,
+    onFilterClick: (() -> Unit)? = null,
+    interactionSource: MutableInteractionSource? = null,
+    clearContentDescription: String = "Clear search",
+    filterContentDescription: (activeFilterCount: Int) -> String = AuraSearchBarDefaultFilterContentDescription,
 ) {
     val colors = AuraTheme.colors
     val typography = AuraTheme.typography
@@ -190,6 +243,7 @@ fun AuraSearchBar(
                         SearchFilterButton(
                             enabled = enabled,
                             activeFilterCount = activeFilterCount,
+                            contentDescription = filterContentDescription(activeFilterCount),
                             onClick = onFilterClick,
                         )
                     }
@@ -227,10 +281,10 @@ fun AuraSearchBar(
                             Modifier
                         },
                     ),
-                glassStyle = glassStyle,
+                material = material,
                 shape = SearchBarShape,
                 cornerRadiusHint = 26.dp,
-                surfaceAlphaMultiplier = if (enabled) 1f else 0.55f,
+                surfaceAlphaMultiplier = if (enabled) 1f else DisabledGlassAlpha,
             ) {
                 rowContent()
             }
@@ -264,6 +318,7 @@ private fun SearchClearButton(
     Box(
         modifier = Modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .auraPart(PartSpecId, "clearButton")
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -303,6 +358,7 @@ private fun SearchClearButton(
 private fun SearchFilterButton(
     enabled: Boolean,
     activeFilterCount: Int,
+    contentDescription: String,
     onClick: () -> Unit,
 ) {
     val colors = AuraTheme.colors
@@ -337,13 +393,7 @@ private fun SearchFilterButton(
                 scaleY = scale
             }
             .clip(RoundedCornerShape(50))
-            .semantics {
-                contentDescription = if (activeFilterCount > 0) {
-                    "Filter ($activeFilterCount active)"
-                } else {
-                    "Filter results"
-                }
-            }
+            .semantics { this.contentDescription = contentDescription }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -358,6 +408,7 @@ private fun SearchFilterButton(
                 badge = {
                     AuraBadge(
                         count = activeFilterCount,
+                        modifier = Modifier.auraPart(PartSpecId, "filterBadge"),
                         variant = AuraBadgeVariant.Brand,
                         size = AuraBadgeSize.Small,
                     )

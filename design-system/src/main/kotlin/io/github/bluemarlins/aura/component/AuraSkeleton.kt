@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.bluemarlins.aura.foundation.auraPart
 import io.github.bluemarlins.aura.foundation.motion.AuraMotionProgressKey
 import io.github.bluemarlins.aura.foundation.theme.AuraColorMode
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
@@ -42,6 +43,16 @@ fun AuraSkeleton(
     modifier: Modifier = Modifier,
     shape: Shape = AuraTheme.shapes.small,
     contentDescription: String? = null,
+) {
+    AuraSkeletonBlock(modifier = modifier, shape = shape, contentDescription = contentDescription, partId = "block")
+}
+
+@Composable
+private fun AuraSkeletonBlock(
+    modifier: Modifier,
+    shape: Shape,
+    contentDescription: String?,
+    partId: String,
 ) {
     val colors = AuraTheme.colors
     val motion = AuraTheme.motion
@@ -66,6 +77,7 @@ fun AuraSkeleton(
 
     Box(
         modifier = modifier
+            .auraPart(PartSpecId, partId)
             .testTag(AuraSkeletonTestTag)
             .semantics {
                 this[AuraMotionProgressKey] = pulse
@@ -95,17 +107,21 @@ fun AuraSkeletonText(
     ) {
         repeat(count) { index ->
             val isLast = index == count - 1 && count > 1
-            AuraSkeleton(
+            AuraSkeletonBlock(
                 modifier = Modifier
                     .fillMaxWidth(if (isLast) 0.6f else 1f)
                     .height(lineHeight),
                 shape = AuraTheme.shapes.extraSmall,
+                contentDescription = null,
+                partId = "line",
             )
         }
     }
 }
 
 const val AuraSkeletonTestTag = "aura_skeleton"
+
+private const val PartSpecId = "aura.component.skeleton"
 
 @Preview(name = "Skeleton", showBackground = true)
 @Composable

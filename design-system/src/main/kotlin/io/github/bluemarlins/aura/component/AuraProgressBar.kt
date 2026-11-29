@@ -103,6 +103,7 @@ fun AuraLinearProgressBar(
         if (animatedProgress > 0f) {
             Box(
                 modifier = Modifier
+                    .auraPart(PartSpecId, "indicator")
                     .fillMaxWidth(animatedProgress)
                     .fillMaxHeight()
                     .clip(shape)

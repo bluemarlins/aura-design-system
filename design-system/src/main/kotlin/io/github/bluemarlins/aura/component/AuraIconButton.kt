@@ -62,6 +62,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.bluemarlins.aura.foundation.auraPart
+import io.github.bluemarlins.aura.foundation.motion.AuraEasing
 import io.github.bluemarlins.aura.foundation.elevation.AuraElevation
 import io.github.bluemarlins.aura.foundation.motion.rememberAuraReducedMotion as rememberSystemReducedMotion
 import io.github.bluemarlins.aura.foundation.theme.AuraTheme
@@ -215,7 +216,7 @@ fun AuraIconButton(
     val overlayColor = when {
         !isInteractive -> Color.Transparent
         isPressed -> colors.interaction.pressedOverlay
-        isHovered -> colors.interaction.pressedOverlay.copy(alpha = 0.06f)
+        isHovered -> colors.interaction.hoveredOverlay
         else -> Color.Transparent
     }
 
@@ -297,11 +298,13 @@ fun AuraIconButton(
                     label = "AuraIconButtonLoadingCrossfade",
                 ) { isLoadingState ->
                     if (isLoadingState) {
-                        AuraCompactSpinner(
-                            color = animatedContentColor,
-                            size = iconSize,
-                            reducedMotion = reducedMotion,
-                        )
+                        Box(modifier = Modifier.auraPart(PartSpecId, "progressIndicator")) {
+                            AuraCompactSpinner(
+                                color = animatedContentColor,
+                                size = iconSize,
+                                reducedMotion = reducedMotion,
+                            )
+                        }
                     } else {
                         CompositionLocalProvider(LocalAuraContentColor provides animatedContentColor) {
                             Box(
@@ -392,7 +395,7 @@ private fun resolveAuraIconButtonPalette(
         AuraIconButtonVariant.Destructive -> AuraIconButtonPalette(
             containerColor = if (selected) colors.status.error.solid else colors.status.error.subtle,
             contentColor = if (selected) colors.status.error.onSolid else colors.status.error.onSubtle,
-            borderColor = if (selected) colors.status.error.solid else Color.Transparent,
+            borderColor = if (selected) colors.border.subtle else Color.Transparent,
             elevation = 0.dp,
         )
     }
@@ -513,11 +516,11 @@ private fun AuraCompactSpinner(
     )
     val sweep by infiniteTransition.animateFloat(
         initialValue = 45f,
-        targetValue = 260f,
+        targetValue = 240f,
         animationSpec = infiniteRepeatable(
             animation = tween(
                 durationMillis = motion.spinnerSweepDurationMillis,
-                easing = LinearEasing,
+                easing = AuraEasing.Standard,
             ),
             repeatMode = RepeatMode.Reverse,
         ),

@@ -351,7 +351,9 @@ fun GlassSurface(
     val rawTint = when {
         isSolidFallback -> colors.surface.floating.copy(alpha = glass.solidFallbackAlpha)
         tintColorOverride != null -> tintColorOverride
-        requestedMaterial == AuraMaterial.Glass -> glass.frostedTint
+        // Follow the effective material: LiquidGlass downgraded to frosted Glass (API 31–32) needs the
+        // denser frosted tint, because the lighter liquid tint relies on the lens safe zone for contrast.
+        effectiveMaterial == AuraMaterial.Glass -> glass.frostedTint
         else -> glass.liquidTint
     }
     val targetTint = if (isSolidFallback) {
@@ -890,7 +892,7 @@ fun LiquidMetaballBridge(
 
     val fillColor = when {
         effectiveMaterial == AuraMaterial.Solid -> colors.surface.floating
-        requestedMaterial == AuraMaterial.Glass -> glass.frostedTint
+        effectiveMaterial == AuraMaterial.Glass -> glass.frostedTint
         else -> glass.liquidBridgeTint
     }
 
